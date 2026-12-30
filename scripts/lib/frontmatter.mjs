@@ -79,7 +79,9 @@ export function conferirMeta(meta, esquema, arquivo) {
       if (!regra.opcoes.includes(valor)) throw new ErroDeConteudo(arquivo, `"${chave}" precisa ser um destes: ${regra.opcoes.join(', ')}`);
       saida[chave] = valor;
     } else if (regra.tipo === 'data') {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) throw new ErroDeConteudo(arquivo, `"${chave}" precisa ser uma data AAAA-MM-DD`);
+      const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor);
+      const dt = d ? new Date(Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3]))) : null;
+      if (!dt || dt.getUTCMonth() !== Number(d[2]) - 1 || dt.getUTCDate() !== Number(d[3])) throw new ErroDeConteudo(arquivo, `"${chave}" precisa ser uma data válida no formato AAAA-MM-DD`);
       saida[chave] = valor;
     } else {
       if (regra.max && valor.length > regra.max) throw new ErroDeConteudo(arquivo, `"${chave}" tem ${valor.length} caracteres; o máximo é ${regra.max}`);

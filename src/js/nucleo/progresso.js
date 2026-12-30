@@ -18,6 +18,8 @@ export const LIMITES = {
   quizzes: 500,
   dias: 3700,
   tentativas: 9999,
+  rascunhos: 400,
+  tamanhoRascunho: 20000,
 };
 
 const RE_ID_EXERCICIO = /^[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -46,7 +48,7 @@ export function dataLocal(agora = new Date()) {
 }
 
 const ehObjetoSimples = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
-const idExercicioValido = (id) => typeof id === 'string' && id.length <= 120 && RE_ID_EXERCICIO.test(id) && !PROIBIDAS.has(id);
+const idExercicioValido = (id) => typeof id === 'string' && id.length <= 120 && RE_ID_EXERCICIO.test(id) && !id.split('.').some((parte) => PROIBIDAS.has(parte));
 const slugValido = (s) => typeof s === 'string' && s.length <= 80 && RE_SLUG.test(s) && !PROIBIDAS.has(s);
 
 /**
@@ -204,10 +206,28 @@ export function resumoDoCurso(progresso, mapa) {
   };
 }
 
+/**
+ * Rascunhos de código: { "<id do exercício>": "código" }. Devolve um objeto novo só com o que é válido.
+ * O conteúdo é sempre tratado como texto puro (vai para um <textarea>), nunca como HTML.
+ */
+export function validarRascunhos(bruto) {
+  const limpo = {};
+  if (!ehObjetoSimples(bruto)) return limpo;
+  let n = 0;
+  for (const id of Object.keys(bruto)) {
+    const codigo = bruto[id];
+    if (n >= LIMITES.rascunhos) break;
+    if (!idExercicioValido(id) || typeof codigo !== 'string' || codigo.length > LIMITES.tamanhoRascunho) continue;
+    Object.defineProperty(limpo, id, { value: codigo, enumerable: true, writable: true, configurable: true });
+    n += 1;
+  }
+  return limpo;
+}
+
 /** Texto do arquivo de exportação. */
-export function exportarProgresso(progresso, agora = new Date()) {
+export function exportarProgresso(progresso, agora = new Date(), rascunhos = {}) {
   const p = validarProgresso(progresso).progresso;
-  return JSON.stringify({ app: APP, exportadoEm: agora.toISOString(), progresso: p }, null, 2);
+  return JSON.stringify({ app: APP, exportadoEm: agora.toISOString(), progresso: p, rascunhos: validarRascunhos(rascunhos) }, null, 2);
 }
 
 /**
@@ -228,7 +248,7 @@ export function importarProgresso(texto) {
   }
   const r = validarProgresso(dados.progresso);
   if (!r.ok) return { ok: false, motivo: r.motivo };
-  return { ok: true, progresso: r.progresso, descartados: r.descartados };
+  return { ok: true, progresso: r.progresso, descartados: r.descartados, rascunhos: validarRascunhos(dados.rascunhos) };
 }
 
 /** Junta dois progressos sem perder nada (usado na importação). */
@@ -264,3 +284,5 @@ export function limparNome(texto) {
     .trim()
     .slice(0, 60);
 }
+
+export const ehIdDeExercicio = (id) => idExercicioValido(id);

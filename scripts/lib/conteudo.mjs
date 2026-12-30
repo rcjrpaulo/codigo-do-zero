@@ -1,12 +1,14 @@
 // Lê e confere a ESTRUTURA de todo o conteúdo (aulas, exercícios extras, páginas de erro,
 // guias e glossário). Não roda Python: isso é com scripts/validar.mjs.
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { join, basename } from 'node:path';
+import { join, basename, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { separarFrontMatter, conferirMeta, ErroDeConteudo } from './frontmatter.mjs';
 import { separarCercas, textoDeBlocos, slugificar } from './markdown.mjs';
 
-export const RAIZ = new URL('../../', import.meta.url).pathname;
-export const PASTA_CONTEUDO = join(RAIZ, 'conteudo');
+export const RAIZ = fileURLToPath(new URL('../../', import.meta.url));
+// A variável de ambiente CONTEUDO troca a pasta de conteúdo (usada só pelos testes do validador).
+export const PASTA_CONTEUDO = process.env.CONTEUDO ? resolve(process.env.CONTEUDO) : join(RAIZ, 'conteudo');
 const RE_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const RE_DIRETIVA = /^:::([a-z-]+)(?:\s+(.*?))?\s*$/;
 const RE_NOME_ARQUIVO = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,40}$/;
