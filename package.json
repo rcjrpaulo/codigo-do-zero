@@ -1,0 +1,25 @@
+{
+  "name": "codigo-do-zero",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Código do Zero: curso gratuito e interativo de Python em português, que roda no navegador.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "validar": "node scripts/validar.mjs",
+    "test": "node --test test/",
+    "check": "node scripts/check.mjs",
+    "e2e": "node scripts/e2e.mjs",
+    "servir": "node scripts/servir.mjs"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "pyodide": "314.0.8"
+  },
+  "devDependencies": {
+    "puppeteer-core": "26.3.0"
+  }
+}
