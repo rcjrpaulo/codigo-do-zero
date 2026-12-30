@@ -386,8 +386,8 @@ export function carregarExerciciosExtras() {
   const exercicios = arquivosMd(pasta).map((caminho) => {
     const doc = lerDocumento(caminho, 'exercicio');
     if (!ids.has(doc.meta.assunto)) throw new ErroDeConteudo(doc.arquivo, `assunto "${doc.meta.assunto}" não existe em assuntos.json`);
-    const corpo = `:::exercicio ${doc.slug}\n${doc.corpo}\n:::fim\n`;
-    const blocos = lerCorpo(corpo, doc.arquivo, doc.linhaDoCorpo - 1);
+    const corpo = `:::exercicio ${doc.slug}\ntitulo: ${doc.meta.titulo}\n\n${doc.corpo}\n:::fim\n`;
+    const blocos = lerCorpo(corpo, doc.arquivo, doc.linhaDoCorpo - 3);
     if (blocos.length !== 1 || blocos[0].tipo !== 'exercicio') throw new ErroDeConteudo(doc.arquivo, 'o arquivo de exercício extra tem conteúdo fora do formato (enunciado, :::inicial, :::dica, :::solucao, :::teste)');
     anexarExercicio(doc, blocos);
     return doc;
