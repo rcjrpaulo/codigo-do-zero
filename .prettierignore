@@ -1,0 +1,11 @@
+# Conteúdo: quem escreve decide a quebra de linha, e o build e o validador leem esses arquivos
+conteudo/
+*.md
+*.html
+
+# Gerados
+dist*/
+coverage/
+test/.tmp/
+.chrome-teste/
+package-lock.json
