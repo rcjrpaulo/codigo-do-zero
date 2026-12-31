@@ -102,107 +102,119 @@ export function separarCercas(texto, linhaInicial = 1) {
 
 const ROTULOS = { dica: 'Dica', nota: 'Nota', atencao: 'Atenção' };
 
+const vazia = l => l.trim() === '';
+const RE_LINHA_DE_TABELA = /^\|.*\|\s*$/;
+const RE_ITEM = /^(\s*)([-+]|\d+\.)\s+(.*)$/;
+const RE_ITEM_SEM_RECUO = /^([-+]|\d+\.)\s/;
+
+// Cada leitor recebe as linhas a partir de `i`. Se a linha for o começo do seu bloco, devolve o HTML e a
+// posição seguinte: { html, fim }. Senão devolve null e o próximo leitor tenta.
+
+function lerTitulo(linhas, i, ctx) {
+  const m = /^(#{2,4})\s+(.+?)\s*$/.exec(linhas[i]);
+  if (!m && /^#\s/.test(linhas[i]))
+    throw new Error('não use título de nível 1 (#) no conteúdo: o título da página vem do front matter');
+  // Sem este aviso, a linha não seria de bloco nenhum e a leitura nunca sairia dela.
+  if (/^#{2,4}\s$/.test(linhas[i])) throw new Error('título sem texto no conteúdo');
+  if (!m) return null;
+  const nivel = m[1].length;
+  return { html: `<h${nivel} id="${esc(slugificar(m[2]))}">${inline(m[2], ctx)}</h${nivel}>\n`, fim: i + 1 };
+}
+
+function lerDivisoria(linhas, i) {
+  return /^---+\s*$/.test(linhas[i]) ? { html: '<hr>\n', fim: i + 1 } : null;
+}
+
+/** Bloco de citação; se a primeira linha for [!dica], [!nota] ou [!atencao], vira um aviso. */
+function lerCitacao(linhas, i, ctx) {
+  let fim = i;
+  while (fim < linhas.length && linhas[fim].startsWith('>')) fim += 1;
+  if (fim === i) return null;
+  const corpo = linhas.slice(i, fim).map(l => l.replace(/^>\s?/, ''));
+  const marca = /^\[!(dica|nota|atencao)\]\s*(.*)$/.exec(corpo[0]);
+  if (!marca) return { html: `<blockquote>${renderLinhas(corpo, ctx)}</blockquote>\n`, fim };
+  corpo[0] = marca[2];
+  const rotulo = `<p class="aviso-rotulo">${ROTULOS[marca[1]]}</p>`;
+  return { html: `<aside class="aviso aviso-${marca[1]}">${rotulo}${renderLinhas(corpo, ctx)}</aside>\n`, fim };
+}
+
+const celulas = linha =>
+  linha
+    .trim()
+    .replace(/^\||\|$/g, '')
+    .split(/(?<!\\)\|/)
+    .map(c => c.trim().replace(/\\\|/g, '|'));
+
+function lerTabela(linhas, i, ctx) {
+  if (!RE_LINHA_DE_TABELA.test(linhas[i]) || !/^\|[\s:|-]+\|\s*$/.test(linhas[i + 1] ?? '')) return null;
+  const cab = celulas(linhas[i]);
+  let fim = i + 2;
+  let corpo = '';
+  for (; fim < linhas.length && RE_LINHA_DE_TABELA.test(linhas[fim]); fim += 1) {
+    const cs = celulas(linhas[fim]);
+    corpo += `<tr>${cab.map((_, k) => `<td>${inline(cs[k] ?? '', ctx)}</td>`).join('')}</tr>\n`;
+  }
+  const topo = `<tr>${cab.map(c => `<th scope="col">${inline(c, ctx)}</th>`).join('')}</tr>`;
+  return {
+    html: `<div class="tabela-rolavel" tabindex="0" role="region" aria-label="Tabela"><table><thead>${topo}</thead><tbody>\n${corpo}</tbody></table></div>\n`,
+    fim,
+  };
+}
+
+/** Põe a linha na lista que está sendo lida. Devolve false quando a linha já não faz parte dela. */
+function acrescentarNaLista(itens, linha, ordenada) {
+  const m = RE_ITEM.exec(linha);
+  const ultimo = itens[itens.length - 1];
+  if (m && m[1].length === 0 && /\d/.test(m[2]) === ordenada) itens.push({ texto: [m[3]], filhos: [] });
+  else if (m && m[1].length >= 2) ultimo.filhos.push(linha.slice(Math.min(m[1].length, 4)));
+  else if (!/^\s{2,}\S/.test(linha)) return false;
+  else if (ultimo.filhos.length) ultimo.filhos.push(`  ${linha.trim()}`);
+  else ultimo.texto.push(linha.trim());
+  return true;
+}
+
+function lerLista(linhas, i, ctx) {
+  const primeiro = RE_ITEM.exec(linhas[i]);
+  if (!primeiro || primeiro[1].length > 0) return null;
+  const ordenada = /\d/.test(primeiro[2]);
+  const itens = [];
+  let fim = i;
+  while (fim < linhas.length && acrescentarNaLista(itens, linhas[fim], ordenada)) fim += 1;
+  const tag = ordenada ? 'ol' : 'ul';
+  const htmlDoItem = it =>
+    `<li>${inline(it.texto.join(' '), ctx)}${it.filhos.length ? renderLinhas(it.filhos, ctx) : ''}</li>`;
+  return { html: `<${tag}>\n${itens.map(htmlDoItem).join('\n')}\n</${tag}>\n`, fim };
+}
+
+/** Último da fila: aceita qualquer linha e vai até uma linha vazia ou o começo de outro bloco. */
+function lerParagrafo(linhas, i, ctx) {
+  const acaba = l => vazia(l) || /^(#{1,4}\s|>|---+\s*$)/.test(l);
+  let fim = i;
+  while (fim < linhas.length && !acaba(linhas[fim]) && !(fim > i && RE_ITEM_SEM_RECUO.test(linhas[fim]))) fim += 1;
+  const texto = linhas
+    .slice(i, fim)
+    .map(l => l.trim())
+    .join(' ');
+  return { html: `<p>${inline(texto, ctx)}</p>\n`, fim };
+}
+
+const LEITORES = [lerTitulo, lerDivisoria, lerCitacao, lerTabela, lerLista, lerParagrafo];
+
 function renderLinhas(linhas, ctx) {
   let html = '';
   let i = 0;
-  const vazia = l => l.trim() === '';
   while (i < linhas.length) {
-    const l = linhas[i];
-    if (vazia(l)) {
+    if (vazia(linhas[i])) {
       i += 1;
       continue;
     }
-
-    const titulo = /^(#{2,4})\s+(.+?)\s*$/.exec(l);
-    if (titulo) {
-      const nivel = titulo[1].length;
-      const id = slugificar(titulo[2]);
-      html += `<h${nivel} id="${esc(id)}">${inline(titulo[2], ctx)}</h${nivel}>\n`;
-      i += 1;
-      continue;
+    let bloco = null;
+    for (const ler of LEITORES) {
+      bloco = ler(linhas, i, ctx);
+      if (bloco) break;
     }
-    if (/^#\s/.test(l))
-      throw new Error('não use título de nível 1 (#) no conteúdo: o título da página vem do front matter');
-
-    if (/^---+\s*$/.test(l)) {
-      html += '<hr>\n';
-      i += 1;
-      continue;
-    }
-
-    if (l.startsWith('>')) {
-      const corpo = [];
-      while (i < linhas.length && linhas[i].startsWith('>')) {
-        corpo.push(linhas[i].replace(/^>\s?/, ''));
-        i += 1;
-      }
-      const marca = /^\[!(dica|nota|atencao)\]\s*(.*)$/.exec(corpo[0]);
-      if (marca) {
-        corpo[0] = marca[2];
-        html += `<aside class="aviso aviso-${marca[1]}"><p class="aviso-rotulo">${ROTULOS[marca[1]]}</p>${renderLinhas(corpo, ctx)}</aside>\n`;
-      } else {
-        html += `<blockquote>${renderLinhas(corpo, ctx)}</blockquote>\n`;
-      }
-      continue;
-    }
-
-    if (/^\|.*\|\s*$/.test(l) && i + 1 < linhas.length && /^\|[\s:|-]+\|\s*$/.test(linhas[i + 1])) {
-      const celulas = linha =>
-        linha
-          .trim()
-          .replace(/^\||\|$/g, '')
-          .split(/(?<!\\)\|/)
-          .map(c => c.trim().replace(/\\\|/g, '|'));
-      const cab = celulas(l);
-      i += 2;
-      let corpo = '';
-      while (i < linhas.length && /^\|.*\|\s*$/.test(linhas[i])) {
-        const cs = celulas(linhas[i]);
-        corpo += `<tr>${cab.map((_, k) => `<td>${inline(cs[k] ?? '', ctx)}</td>`).join('')}</tr>\n`;
-        i += 1;
-      }
-      html += `<div class="tabela-rolavel" tabindex="0" role="region" aria-label="Tabela"><table><thead><tr>${cab.map(c => `<th scope="col">${inline(c, ctx)}</th>`).join('')}</tr></thead><tbody>\n${corpo}</tbody></table></div>\n`;
-      continue;
-    }
-
-    const reItem = /^(\s*)([-+]|\d+\.)\s+(.*)$/;
-    const primeiro = reItem.exec(l);
-    if (primeiro && primeiro[1].length === 0) {
-      const ordenada = /\d/.test(primeiro[2]);
-      const itens = [];
-      while (i < linhas.length) {
-        const m = reItem.exec(linhas[i]);
-        if (m && m[1].length === 0 && /\d/.test(m[2]) === ordenada) {
-          itens.push({ texto: [m[3]], filhos: [] });
-          i += 1;
-        } else if (m && m[1].length >= 2 && itens.length) {
-          itens[itens.length - 1].filhos.push(linhas[i].slice(Math.min(m[1].length, 4)));
-          i += 1;
-        } else if (!vazia(linhas[i]) && /^\s{2,}\S/.test(linhas[i]) && itens.length) {
-          const alvo = itens[itens.length - 1];
-          if (alvo.filhos.length) alvo.filhos.push(`  ${linhas[i].trim()}`);
-          else alvo.texto.push(linhas[i].trim());
-          i += 1;
-        } else {
-          break;
-        }
-      }
-      const tag = ordenada ? 'ol' : 'ul';
-      html += `<${tag}>\n${itens.map(it => `<li>${inline(it.texto.join(' '), ctx)}${it.filhos.length ? renderLinhas(it.filhos, ctx) : ''}</li>`).join('\n')}\n</${tag}>\n`;
-      continue;
-    }
-
-    const par = [];
-    while (
-      i < linhas.length &&
-      !vazia(linhas[i]) &&
-      !/^(#{1,4}\s|>|---+\s*$)/.test(linhas[i]) &&
-      !(par.length && reItem.test(linhas[i]) && /^([-+]|\d+\.)\s/.test(linhas[i]))
-    ) {
-      par.push(linhas[i].trim());
-      i += 1;
-    }
-    html += `<p>${inline(par.join(' '), ctx)}</p>\n`;
+    html += bloco.html;
+    i = bloco.fim;
   }
   return html;
 }

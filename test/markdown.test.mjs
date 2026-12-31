@@ -173,3 +173,8 @@ test('front matter: fechamento, comentário, listas vazias, tipos trocados, data
   recusa({ em: 'ontem' }, /data válida/);
   assert.deepEqual(conferirMeta({ livre: [] }, esquema, 'x.md'), { livre: [] });
 });
+
+test('título sem texto é recusado, em vez de travar o build', () => {
+  assert.throws(() => markdown('texto\n\n## \n\nmais'), /título sem texto/);
+  assert.throws(() => markdown('> ### '), /título sem texto/);
+});

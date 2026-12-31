@@ -53,59 +53,72 @@ export function separarFrontMatter(texto, arquivo = '<texto>') {
   return { meta: { ...meta }, corpo: linhas.slice(fim + 1).join('\n'), linhaDoCorpo: fim + 2 };
 }
 
+const recusarSe = (condicao, arquivo, mensagem) => {
+  if (condicao) throw new ErroDeConteudo(arquivo, mensagem);
+};
+
+function dataExiste(texto) {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto);
+  if (!d) return false;
+  const [ano, mes, dia] = d.slice(1).map(Number);
+  const dt = new Date(Date.UTC(ano, mes - 1, dia));
+  return dt.getUTCMonth() === mes - 1 && dt.getUTCDate() === dia;
+}
+
+/** Um leitor por tipo de campo: confere o texto do front matter e devolve o valor já convertido. */
+const LEITORES = {
+  lista(valor, regra, chave, arquivo) {
+    recusarSe(!Array.isArray(valor), arquivo, `"${chave}" precisa ser uma lista (itens em linhas "  - item")`);
+    recusarSe(regra.min && valor.length < regra.min, arquivo, `"${chave}" precisa de pelo menos ${regra.min} item(ns)`);
+    return valor;
+  },
+  inteiro(valor, { min = -Infinity, max = Infinity }, chave, arquivo) {
+    recusarSe(!/^\d+$/.test(valor), arquivo, `"${chave}" precisa ser um número inteiro`);
+    const n = Number(valor);
+    recusarSe(n < min || n > max, arquivo, `"${chave}" precisa estar entre ${min} e ${max}`);
+    return n;
+  },
+  opcoes(valor, regra, chave, arquivo) {
+    recusarSe(!regra.opcoes.includes(valor), arquivo, `"${chave}" precisa ser um destes: ${regra.opcoes.join(', ')}`);
+    return valor;
+  },
+  data(valor, regra, chave, arquivo) {
+    recusarSe(!dataExiste(valor), arquivo, `"${chave}" precisa ser uma data válida no formato AAAA-MM-DD`);
+    return valor;
+  },
+  texto(valor, regra, chave, arquivo) {
+    const tamanho = `"${chave}" tem ${valor.length} caracteres`;
+    recusarSe(regra.max && valor.length > regra.max, arquivo, `${tamanho}; o máximo é ${regra.max}`);
+    recusarSe(regra.min && valor.length < regra.min, arquivo, `${tamanho}; o mínimo é ${regra.min}`);
+    return valor;
+  },
+};
+
 /**
  * Confere as chaves do front matter contra um esquema.
  * esquema: { chave: { tipo: 'texto'|'lista'|'inteiro'|'opcoes'|'data', obrigatorio?: bool, opcoes?: string[], max?: number, min?: number } }
  */
 export function conferirMeta(meta, esquema, arquivo) {
-  const saida = {};
   for (const chave of Object.keys(meta)) {
-    if (!Object.hasOwn(esquema, chave))
-      throw new ErroDeConteudo(
-        arquivo,
-        `chave desconhecida no front matter: "${chave}" (aceitas: ${Object.keys(esquema).join(', ')})`
-      );
+    recusarSe(
+      !Object.hasOwn(esquema, chave),
+      arquivo,
+      `chave desconhecida no front matter: "${chave}" (aceitas: ${Object.keys(esquema).join(', ')})`
+    );
   }
+  const saida = {};
   for (const [chave, regra] of Object.entries(esquema)) {
     const valor = meta[chave];
     if (valor === undefined) {
-      if (regra.obrigatorio) throw new ErroDeConteudo(arquivo, `falta a chave obrigatória "${chave}" no front matter`);
+      recusarSe(regra.obrigatorio, arquivo, `falta a chave obrigatória "${chave}" no front matter`);
       continue;
     }
-    if (regra.tipo === 'lista') {
-      if (!Array.isArray(valor))
-        throw new ErroDeConteudo(arquivo, `"${chave}" precisa ser uma lista (itens em linhas "  - item")`);
-      if (regra.min && valor.length < regra.min)
-        throw new ErroDeConteudo(arquivo, `"${chave}" precisa de pelo menos ${regra.min} item(ns)`);
-      saida[chave] = valor;
-      continue;
-    }
-    if (Array.isArray(valor))
-      throw new ErroDeConteudo(arquivo, `"${chave}" precisa ser um valor simples, não uma lista`);
-    if (regra.tipo === 'inteiro') {
-      if (!/^\d+$/.test(valor)) throw new ErroDeConteudo(arquivo, `"${chave}" precisa ser um número inteiro`);
-      const n = Number(valor);
-      if ((regra.min !== undefined && n < regra.min) || (regra.max !== undefined && n > regra.max)) {
-        throw new ErroDeConteudo(arquivo, `"${chave}" precisa estar entre ${regra.min} e ${regra.max}`);
-      }
-      saida[chave] = n;
-    } else if (regra.tipo === 'opcoes') {
-      if (!regra.opcoes.includes(valor))
-        throw new ErroDeConteudo(arquivo, `"${chave}" precisa ser um destes: ${regra.opcoes.join(', ')}`);
-      saida[chave] = valor;
-    } else if (regra.tipo === 'data') {
-      const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor);
-      const dt = d ? new Date(Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3]))) : null;
-      if (!dt || dt.getUTCMonth() !== Number(d[2]) - 1 || dt.getUTCDate() !== Number(d[3]))
-        throw new ErroDeConteudo(arquivo, `"${chave}" precisa ser uma data válida no formato AAAA-MM-DD`);
-      saida[chave] = valor;
-    } else {
-      if (regra.max && valor.length > regra.max)
-        throw new ErroDeConteudo(arquivo, `"${chave}" tem ${valor.length} caracteres; o máximo é ${regra.max}`);
-      if (regra.min && valor.length < regra.min)
-        throw new ErroDeConteudo(arquivo, `"${chave}" tem ${valor.length} caracteres; o mínimo é ${regra.min}`);
-      saida[chave] = valor;
-    }
+    recusarSe(
+      regra.tipo !== 'lista' && Array.isArray(valor),
+      arquivo,
+      `"${chave}" precisa ser um valor simples, não uma lista`
+    );
+    saida[chave] = LEITORES[regra.tipo](valor, regra, chave, arquivo);
   }
   return saida;
 }
