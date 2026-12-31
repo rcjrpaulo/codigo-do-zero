@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizarSaida, simplificar, linhasDeEntrada, montarPedido, avaliarTeste, eventosParaTexto, LIMITE_CODIGO, LIMITE_ENTRADAS } from '../src/js/nucleo/correcao.js';
+import { normalizarSaida, simplificar, linhasDeEntrada, montarPedido, avaliarTeste, arquivosParaRodar, eventosParaTexto, LIMITE_CODIGO, LIMITE_ENTRADAS } from '../src/js/nucleo/correcao.js';
 import { explicarErro, PAGINAS_DE_ERRO } from '../src/js/nucleo/erros-python.js';
 
 const ok = (saida, extra = {}) => ({ saida, eventos: [], erro: null, chamada: null, arquivos: {}, ...extra });
@@ -103,4 +103,14 @@ test('explicarErro aguenta entrada estranha e não deixa escolher página por __
   assert.equal(explicarErro({ tipo: 'constructor', mensagem: 'x' }).pagina, null);
   assert.equal(explicarErro({ tipo: 'ErroInventado', mensagem: 'x', linha: -5 }).linha, null);
   assert.ok(explicarErro({ tipo: 'X'.repeat(500), mensagem: 'y'.repeat(5000) }).tipo.length <= 60);
+});
+
+test('arquivos do botão Rodar: os do primeiro teste que traz arquivo, em cópia', () => {
+  assert.equal(arquivosParaRodar([]), null);
+  assert.equal(arquivosParaRodar([{ arquivos: {} }, { entrada: ['1'] }]), null);
+  const testes = [{ arquivos: {} }, { arquivos: { 'a.txt': 'um\n' } }, { arquivos: { 'a.txt': 'dois\n' } }];
+  const r = arquivosParaRodar(testes);
+  assert.deepEqual(r, { 'a.txt': 'um\n' });
+  r['a.txt'] = 'mudou';
+  assert.equal(testes[1].arquivos['a.txt'], 'um\n');
 });

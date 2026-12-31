@@ -124,9 +124,9 @@ explica isso na seção 9. **A solução de verdade é um domínio próprio**: a
 - **As 45 aulas estão escritas** (31/12/2026): 218 exercícios e 729 testes rodando no validador. As aulas dos
   módulos 5 a 13 foram escritas por IA e conferidas só pelos testes automáticos; nenhuma foi lida por uma pessoa
   do começo ao fim. Vale uma leitura humana, sobretudo dos projetos finais.
-- **Botão Rodar em exercícios com arquivo**: o Rodar executa numa pasta vazia e não cria os arquivos dos testes
-  (só o Verificar cria). As aulas de arquivos avisam o aluno. Melhoria possível: o Rodar carregar os arquivos do
-  primeiro teste; ao fazer, atualizar os avisos nas aulas.
+- **Botão Rodar em exercícios com arquivo**: o Rodar deixa na pasta do programa os arquivos do primeiro teste
+  que traz algum (`arquivosParaRodar` em `src/js/nucleo/correcao.js`) e mostra o nome acima dos botões. A semente
+  dos sorteios não é fixada no Rodar, de propósito: sorteio de verdade a cada execução.
 - **Exemplos com sorteio ou conjunto** têm saída diferente a cada build; o HTML desses trechos não é idêntico
   entre builds.
 - **`emailContato` vazio**: preencher antes de publicar com anúncios ou estatísticas.

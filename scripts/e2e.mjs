@@ -383,6 +383,19 @@ async function cenarioPadrao(browser) {
       await page.waitForSelector('[data-extra="extra.par-ou-impar"].concluida');
     });
 
+    await passo('exercício que lê arquivo: o Rodar já tem o arquivo de um dos testes e avisa o nome', async () => {
+      await page.goto(`${raiz}/python/ler-arquivos/`, { waitUntil: 'networkidle0' });
+      const S = '[data-exercicio="ler-arquivos.mostrar-o-recado"]';
+      await page.waitForSelector(`${S} .editor-texto`);
+      confere((await textoDe(page, `${S} .lab-arquivos`)).includes('recado.txt'), 'faltou avisar o nome do arquivo');
+      await definirCodigo(page, S, 'with open("recado.txt", encoding="utf-8") as arquivo:\n    print(arquivo.read())');
+      await clicar(page, `${S} .botao-rodar`);
+      await esperarFim(page, S);
+      const saida = await textoDe(page, S);
+      confere(saida.includes('Volto às 18h.'), 'o Rodar não achou o arquivo do teste');
+      confere(!saida.includes('FileNotFoundError'), 'o Rodar caiu em FileNotFoundError');
+    });
+
     await passo('rascunho do interpretador fica guardado e volta depois de recarregar', async () => {
       await page.goto(`${raiz}/interpretador-python-online/`, { waitUntil: 'networkidle0' });
       await page.waitForSelector(`${LIVRE} .editor-texto`);

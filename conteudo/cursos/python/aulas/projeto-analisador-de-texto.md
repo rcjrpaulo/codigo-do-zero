@@ -118,7 +118,7 @@ A fatia `pares[:2]` pega os dois primeiros da lista já ordenada.
 
 ## O arquivo, aqui no site e no computador
 
-Na última etapa, o programa lê o texto do arquivo `texto.txt`. Aqui no site, quem cria esse arquivo são os testes, antes de rodar o seu programa. O botão **Rodar** executa em uma pasta vazia, então lá o programa cai no aviso de arquivo não encontrado. Para ver o relatório, use o **Verificar**.
+Na última etapa, o programa lê o texto do arquivo `texto.txt`. Aqui no site, quem cria esse arquivo são os testes, antes de rodar o seu programa. O botão **Rodar** usa o `texto.txt` de um dos testes, então você já vê o relatório ali. O **Verificar** repete com o arquivo de cada teste, inclusive o caso em que ele não existe.
 
 No computador, a brincadeira fica boa: salve qualquer texto como `texto.txt` na pasta do programa (uma redação sua, a letra de uma música, um capítulo de livro em domínio público) e rode.
 

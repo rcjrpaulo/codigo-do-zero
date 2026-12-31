@@ -245,7 +245,7 @@ Fui ao mercado.
 Volto às 18h.
 ```
 
-Um aviso: o botão **Rodar** executa o programa na pasta vazia, sem o arquivo, e por isso mostra `FileNotFoundError`. Isso vale para todos os exercícios desta aula. Use o **Verificar**, que cria o arquivo de cada teste antes de rodar o seu programa.
+Um aviso: nos exercícios desta aula, o botão **Rodar** já deixa na pasta do programa o arquivo de um dos testes (o nome aparece logo acima do botão). O **Verificar** vai além: cria o arquivo de cada teste antes de rodar o seu programa, inclusive o caso em que o arquivo não existe.
 
 :::inicial
 ```python

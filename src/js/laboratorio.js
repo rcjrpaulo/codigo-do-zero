@@ -2,7 +2,7 @@
 // Regra de ouro: tudo o que vem do programa do aluno entra na página com textContent, nunca como HTML.
 import { criarEditor } from './editor.js';
 import { rodar, testar, parar, ocupado, aoMudarEstado, pythonCarregado, LIMITE_RODAR_MS } from './executor.js';
-import { avaliarTeste, montarPedido, linhasDeEntrada, LIMITE_CODIGO } from './nucleo/correcao.js';
+import { avaliarTeste, montarPedido, linhasDeEntrada, arquivosParaRodar, LIMITE_CODIGO } from './nucleo/correcao.js';
 import { explicarErro } from './nucleo/erros-python.js';
 import { registrarExercicio } from './nucleo/progresso.js';
 import { lerProgresso, gravarProgresso, lerRascunho, gravarRascunho, removerRascunho } from './armazenamento.js';
@@ -113,6 +113,14 @@ function criarBancada(lab, op) {
   campoEntradas.append(rotulo, areaEntradas);
   campoEntradas.hidden = !(op.mostrarEntradas || op.entradas);
 
+  // Exercício que lê arquivo: o Rodar usa os arquivos do primeiro teste que traz algum.
+  const arquivosDoRodar = op.verificar ? arquivosParaRodar(op.verificar.testes) : null;
+  const notaArquivos = el('p', 'nota lab-arquivos');
+  if (arquivosDoRodar) {
+    const nomes = Object.keys(arquivosDoRodar);
+    notaArquivos.textContent = `Ao tocar em Rodar, a pasta do programa já tem ${nomes.length > 1 ? 'os arquivos' : 'o arquivo'} ${nomes.join(', ')}, igual ao de um dos testes.`;
+  } else notaArquivos.hidden = true;
+
   const barra = el('div', 'lab-botoes');
   const bRodar = botao('Rodar', 'botao-rodar');
   const bVerificar = op.verificar ? botao('Verificar', 'botao-principal botao-verificar') : null;
@@ -157,7 +165,7 @@ function criarBancada(lab, op) {
     if (focar) editor.focar();
   }
 
-  lab.append(campoEntradas, barra, estado);
+  lab.append(campoEntradas, notaArquivos, barra, estado);
   if (estatica) lab.append(estatica);
   lab.append(painel.el, resultado);
   lab.classList.add('lab-pronto');
@@ -197,7 +205,9 @@ function criarBancada(lab, op) {
     if (editor) editor.marcarLinha(0);
     travar(true);
     estado.textContent = pythonCarregado() ? 'Rodando…' : 'Preparando o Python…';
-    const r = await rodar({ codigo: codigoAtual, entradas: linhasDeEntrada(areaEntradas.value) }, { aoEvento: (t, s) => painel.evento(t, s) });
+    const pedido = { codigo: codigoAtual, entradas: linhasDeEntrada(areaEntradas.value) };
+    if (arquivosDoRodar) pedido.arquivos = arquivosDoRodar;
+    const r = await rodar(pedido, { aoEvento: (t, s) => painel.evento(t, s) });
     travar(false);
     estado.textContent = '';
     if (r.ocupado) { estado.textContent = 'Outro código está rodando nesta página.'; return; }

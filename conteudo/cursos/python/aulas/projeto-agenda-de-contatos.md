@@ -91,9 +91,9 @@ A partir da etapa 2, o código inicial de cada exercício já traz as funções 
 
 ## A agenda aqui no site e no computador
 
-O objetivo do arquivo é a agenda **lembrar** dos contatos entre uma execução e outra. Aqui no site isso não chega a acontecer: a pasta do programa é temporária e é apagada no fim de cada execução. Ao tocar em **Rodar**, a agenda sempre começa vazia.
+O objetivo do arquivo é a agenda **lembrar** dos contatos entre uma execução e outra. Aqui no site isso não chega a acontecer: a pasta do programa é temporária e é apagada no fim de cada execução. O que você adicionar em uma execução não está lá na seguinte.
 
-Os testes simulam o uso real: alguns criam o arquivo `agenda.txt` antes de rodar o seu programa, como se fosse de uma execução anterior, e todos conferem o arquivo que o programa deixou no fim.
+Os testes simulam o uso real: alguns criam o arquivo `agenda.txt` antes de rodar o seu programa, como se fosse de uma execução anterior, e todos conferem o arquivo que o programa deixou no fim. Nas etapas com arquivo, o botão **Rodar** também começa com o `agenda.txt` de um dos testes (o nome aparece acima do botão), sempre o mesmo, do jeito que o teste o criou.
 
 No computador, o programa funciona de verdade: você fecha, abre no dia seguinte, e os contatos estão lá, em um arquivo `agenda.txt` que dá para abrir no Bloco de Notas. Vale a pena levar este projeto para lá quando terminar.
 
@@ -771,7 +771,7 @@ Marta;41 96666-0006
 + Um dicionário vazio
 = Na primeira execução é normal não haver arquivo. A função trata o erro e a agenda começa vazia.
 
-? Aqui no site, você adiciona um contato, sai pelo menu e toca em Rodar de novo. O contato aparece?
+? Aqui no site, você adiciona um contato novo, sai pelo menu e toca em Rodar de novo. O contato novo aparece?
 - Sim, porque o arquivo foi salvo
 + Não, porque a pasta do programa no site é apagada a cada execução
 - Só se o nome não tiver acento

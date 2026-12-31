@@ -50,6 +50,18 @@ export function montarPedido(codigo, teste = {}) {
   return pedido;
 }
 
+/**
+ * Arquivos que o botão Rodar deixa na pasta do programa: os do primeiro teste que traz arquivos.
+ * Assim o aluno consegue rodar um exercício que lê arquivo sem cair sempre em FileNotFoundError.
+ */
+export function arquivosParaRodar(testes = []) {
+  for (const t of testes) {
+    const nomes = t && t.arquivos ? Object.keys(t.arquivos) : [];
+    if (nomes.length) return { ...t.arquivos };
+  }
+  return null;
+}
+
 function contemEmOrdem(saida, esperado) {
   const linhas = saida.split('\n');
   let pos = 0;

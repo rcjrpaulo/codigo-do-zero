@@ -479,7 +479,7 @@ feijão;8.50
 TOTAL;146.95
 ```
 
-Lembre: o botão **Rodar** executa em uma pasta vazia, sem o `vendas.txt`. Lá, o seu programa deve cair no aviso de arquivo não encontrado. Para conferir o resumo, use o **Verificar**.
+Lembre: o botão **Rodar** usa o `vendas.txt` de um dos testes. O **Verificar** repete com o arquivo de cada teste, inclusive o caso em que ele não existe, quando o seu programa deve cair no aviso de arquivo não encontrado.
 
 :::inicial
 ```python
