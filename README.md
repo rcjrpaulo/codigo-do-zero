@@ -20,8 +20,7 @@ Toque em um print para abrir a página no site.
 
 ## O que tem no site
 
-- **Curso Python do Zero**: 45 aulas em 13 módulos (as aulas com `status: esqueleto` ainda não são publicadas e
-  aparecem no mapa como "em breve"). Cada aula tem explicação com exemplos executáveis, exercícios com correção
+- **Curso Python do Zero**: 45 aulas em 13 módulos, todas publicadas. Cada aula tem explicação com exemplos executáveis, exercícios com correção
   automática, dicas progressivas, solução comentada e mini-quiz.
 - **Exercícios de Python resolvidos**: exercícios extras por assunto, cada um em página própria.
 - **Erros comuns do Python**: uma página por erro, com exemplo que reproduz e exemplo consertado.
