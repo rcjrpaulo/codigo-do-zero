@@ -437,6 +437,9 @@ test('certificado: nome entra só como texto, com data e carga horária do que f
   assert.equal(await pg.baixados[0].blob.text(), 'imagem de teste');
   pg.clicar('[data-cert="imprimir"]');
   assert.equal(pg.impressoes, 1);
+  enviar(pg, ' M ');
+  pg.clicar('[data-cert="baixar"]');
+  assert.equal(pg.baixados.length, 2, 'um nome recusado não apaga o certificado já gerado');
 });
 
 test('certificado: nome comprido diminui a letra; mais de uma hora vai no plural; sem data usa hoje', async () => {

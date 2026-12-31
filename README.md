@@ -17,7 +17,7 @@ O primeiro curso se chama **Python do Zero**. O site é 100% estático: `npm run
 - **Saída real nas páginas**: o build executa cada exemplo e grava o resultado no HTML, que aparece mesmo sem JavaScript.
 - **Erros explicados em português**: a mensagem do Python vem com a explicação, a linha e o que tentar.
 - **Privacidade verificada por teste**: o progresso fica no aparelho, e o teste no Chrome falha se alguma requisição sair do site.
-- **Segurança**: Content-Security-Policy sem script nem estilo embutido, código do aluno sem rede nem armazenamento, arquivo importado validado, Actions presas ao commit.
+- **Segurança**: Content-Security-Policy sem script nem estilo embutido, código do aluno com rede e armazenamento restritos, arquivo importado validado, Actions presas ao commit.
 
 **Stack:** JavaScript (módulos ES), Python com Pyodide, Node 22, `node:test`, c8, jsdom, puppeteer-core, ESLint, Prettier, GitHub Actions e GitHub Pages.
 
@@ -43,7 +43,7 @@ Toque em um print para abrir a página no site.
 
 ## Como rodar
 
-Requisitos: Node 22 ou mais novo. Para o `npm run e2e`, Google Chrome instalado.
+Requisitos: Node 22.22.1 ou mais novo. Para o `npm run e2e`, Google Chrome instalado.
 
 ```bash
 npm ci               # instala o Pyodide (dependência) e as ferramentas de desenvolvimento (testes, cobertura, lint e e2e)

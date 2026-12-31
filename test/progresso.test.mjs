@@ -245,6 +245,16 @@ test('limites: progresso e rascunhos gigantes são cortados, datas inválidas n�
   assert.equal(calcularSequencia(['2026-12-30'], 'hoje').atual, 0);
 });
 
+test('continuar: volta à última aula visitada se ela está pendente; senão, à primeira pendente', () => {
+  const aula = slug => ({ slug, titulo: slug, publicada: true, minutos: 5, exercicios: [`${slug}.um`] });
+  const mapa = { curso: 'C', modulos: [{ id: 'm', titulo: 'M', aulas: [aula('a'), aula('b'), aula('c')] }] };
+  const visitouC = registrarVisita(progressoVazio(), 'c');
+  assert.equal(resumoDoCurso(visitouC, mapa).proxima, 'a');
+  assert.equal(resumoDoCurso(visitouC, mapa).continuar, 'c');
+  const concluiuC = registrarExercicio(visitouC, 'c.um', true, '2026-12-29');
+  assert.equal(resumoDoCurso(concluiuC, mapa).continuar, 'a');
+});
+
 test('resumoDoCurso aguenta mapa incompleto; juntarProgressos usa o quiz mais antigo e soma acertos sem data', () => {
   const p = registrarExercicio(progressoVazio(), 'a.b', true, '2026-12-29');
   const r = resumoDoCurso(p, {
