@@ -1,0 +1,59 @@
+name: Publicar no GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Padrão mínimo para todo o fluxo; cada job pede só o que precisa.
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  construir:
+    name: Validar, testar e construir
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependências (exatamente as do package-lock.json)
+        run: npm ci
+      - name: Auditoria de dependências (falha com vulnerabilidade alta ou crítica)
+        run: npm audit --audit-level=high
+      - name: Validar o conteúdo (roda todas as soluções e exemplos no Pyodide)
+        run: npm run validar
+      - name: Testes
+        run: npm test
+      - name: Construir o site
+        run: npm run build
+      - name: Conferir links, CSP e metadados
+        run: npm run check
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  publicar:
+    name: Publicar
+    needs: construir
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

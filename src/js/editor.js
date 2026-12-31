@@ -50,7 +50,11 @@ export function criarEditor(op = {}) {
     area.focus();
     // execCommand mantém o desfazer (Ctrl+Z) do navegador; setRangeText é o plano B.
     let ok = false;
-    try { ok = document.execCommand('insertText', false, texto); } catch { ok = false; }
+    try {
+      // Texto vazio = só apagar a seleção ("insertText" com texto vazio apaga caracteres a mais no Chrome).
+      if (texto === '') ok = area.selectionStart === area.selectionEnd || document.execCommand('delete');
+      else ok = document.execCommand('insertText', false, texto);
+    } catch { ok = false; }
     if (!ok) {
       area.setRangeText(texto, area.selectionStart, area.selectionEnd, 'end');
       area.dispatchEvent(new Event('input', { bubbles: true }));

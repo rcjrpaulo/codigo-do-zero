@@ -24,6 +24,21 @@ function emitir(tipo, texto) {
   if (tamanho > 4000 || Date.now() - ultimoEnvio > 80) despejar();
 }
 
+// Depois que o Python carregou, o worker não precisa mais de rede nem de armazenamento.
+// Tirar essas funções do escopo é uma barreira a mais contra código colado de terceiros
+// (não é uma caixa-forte: veja "Código do aluno" em NOTAS.md).
+function fecharPortas() {
+  const nomes = ['fetch', 'XMLHttpRequest', 'WebSocket', 'WebSocketStream', 'WebTransport', 'EventSource', 'RTCPeerConnection',
+    'indexedDB', 'caches', 'cookieStore', 'Worker', 'SharedWorker', 'BroadcastChannel', 'importScripts'];
+  for (const nome of nomes) {
+    for (let alvo = self; alvo; alvo = Object.getPrototypeOf(alvo)) {
+      try {
+        if (Object.hasOwn(alvo, nome)) Object.defineProperty(alvo, nome, { value: undefined, writable: false, configurable: false });
+      } catch { /* propriedade que o navegador não deixa trocar */ }
+    }
+  }
+}
+
 async function preparar(config) {
   self.postMessage({ tipo: 'carregando' });
   const { loadPyodide } = await import(`${config.pyodide}pyodide.mjs`);
@@ -32,6 +47,7 @@ async function preparar(config) {
   if (!resposta.ok) throw new Error('não foi possível baixar o harness');
   pyodide.runPython(await resposta.text());
   executarJson = pyodide.globals.get('executar_json');
+  fecharPortas();
   self.postMessage({ tipo: 'pronto' });
 }
 

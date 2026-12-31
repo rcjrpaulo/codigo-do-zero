@@ -28,10 +28,16 @@ npm test             # testes unitários (node --test)
 npm run build        # gera dist/
 npm run check        # confere links internos, CSP e metadados de dist/
 npm run servir       # serve dist/ em http://localhost:8106<basePath>/ com os cabeçalhos de dist/_headers
-npm run e2e          # testes de ponta a ponta no Chrome sem interface (faz o build e sobe o servidor sozinho)
+npm run e2e          # testes de ponta a ponta no Chrome sem interface (rode depois do build; sobe o servidor sozinho)
 ```
 
 O site é sempre servido **debaixo do `basePath`** (por padrão `/codigo-do-zero`), igual ao GitHub Pages.
+
+O `npm run e2e` usa o Chrome instalado na máquina (variável `CHROME` para outro caminho), sobe o próprio servidor
+na porta 8106 (variável `PORTA`), intercepta todas as requisições e falha se alguma sair da própria origem. Ele
+também faz um segundo build em `dist-e2e/` com AdSense e GA4 de mentira, só para provar que nada do Google carrega
+antes do aceite. `E2E_RAPIDO=1` pula o teste do tempo limite de 15 s e visita só uma amostra das páginas.
+`node scripts/foto.mjs <caminho> <arquivo.png> <largura> <altura>` tira uma captura de tela de uma página servida.
 
 ## Como publicar
 
@@ -49,7 +55,7 @@ O site é sempre servido **debaixo do `basePath`** (por padrão `/codigo-do-zero
 | `basePath` | Caminho debaixo do domínio (`/codigo-do-zero` no GitHub Pages; vazio em domínio próprio). |
 | `emailContato` | E-mail de contato. Aparece em Contato e na Política de Privacidade (canal do controlador) e gera `/.well-known/security.txt`. **Preencha antes de ligar anúncios ou estatísticas**: o build avisa em destaque enquanto estiver vazio. |
 | `adsenseClient` | ID do AdSense (`ca-pub-...`). Vazio = nenhum anúncio, nenhum script do Google, nenhum espaço reservado. |
-| `adsenseSlots` | Objeto opcional `{ "conteudo": "1234567890", "rodape": "..." }` com o ID de cada bloco de anúncio. Sem o ID do bloco, o espaço correspondente não é criado. |
+| `adsenseSlots` | Objeto opcional `{ "conteudo": "1234567890" }` com o ID do bloco de anúncio (hoje existe uma posição, `conteudo`, no fim do conteúdo de cada página). Sem o ID do bloco, o espaço não é criado. |
 | `anunciosNaoPersonalizados` | `true` (padrão): os anúncios são sempre pedidos em modo não personalizado, porque o site também é usado por adolescentes (LGPD, art. 14). Mude para `false` só com orientação jurídica. |
 | `ga4Id` | ID do Google Analytics 4 (`G-...`). Vazio = sem estatísticas. |
 | `afiliados` | Objeto `{ "chave": { "rotulo": "Texto do link", "url": "https://...", "descricao": "..." } }`. Cada item aparece no bloco "Indicações" da página de guias, sempre com o rótulo "link de afiliado" e `rel="sponsored"`. |
@@ -72,7 +78,7 @@ do Google só entram nela quando esses campos estão preenchidos.
 - **Pyodide**: versão fixa em `package.json` (hoje `314.0.8`, Python 3.14). O Dependabot abre PR quando sai
   versão nova; antes de aceitar, rode `npm run validar && npm test && npm run e2e`. Mensagens de erro do Python
   mudam de texto entre versões: se alguma explicação em português parar de casar, ajuste
-  `src/js/nucleo/erros-python.js` (os testes em `test/erros-python.test.mjs` acusam).
+  `src/js/nucleo/erros-python.js` (os testes em `test/correcao.test.mjs` e `test/python.test.mjs` acusam).
 - **Conteúdo**: o guia "Como instalar o Python" cita versões e passos de instalação; revise uma vez por ano.
 - **Sem conteúdo que muda com a data**: por isso o workflow não tem `schedule`.
 

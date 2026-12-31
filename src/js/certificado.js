@@ -97,6 +97,14 @@ export function desenhar(canvas, d) {
   ctx.fillText(d.endereco, L / 2, y + 6);
 }
 
+/** Converte a imagem gerada (data URL) em arquivo PNG para o botão de baixar. */
+function blobDePng(dataUrl) {
+  const binario = atob(dataUrl.slice(dataUrl.indexOf(',') + 1));
+  const bytes = new Uint8Array(binario.length);
+  for (let i = 0; i < binario.length; i += 1) bytes[i] = binario.charCodeAt(i);
+  return new Blob([bytes], { type: 'image/png' });
+}
+
 export async function iniciar() {
   const raiz = document.querySelector('[data-pagina-certificado]');
   if (!raiz) return;
@@ -150,9 +158,10 @@ export async function iniciar() {
     campo.value = nome;
     gravarNome(nome);
     desenhar(canvas, { ...dadosCurso, nome, marca, endereco: urlCurso.replace(/^https?:\/\//, '') });
-    imagem.src = canvas.toDataURL('image/png');
+    const dataUrl = canvas.toDataURL('image/png');
+    imagem.src = dataUrl;
+    blobAtual = blobDePng(dataUrl);
     imagem.alt = `Certificado de conclusão do curso ${dadosCurso.curso} em nome de ${nome}, com carga horária estimada de ${dadosCurso.horas} horas. Curso livre, sem vínculo com o MEC.`;
-    canvas.toBlob((b) => { blobAtual = b; }, 'image/png');
     resultado.hidden = false;
     status.textContent = 'Certificado gerado.';
     resultado.scrollIntoView({ block: 'nearest', behavior: 'smooth' });

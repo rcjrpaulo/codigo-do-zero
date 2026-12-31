@@ -393,6 +393,7 @@ for numero in range(1, 4):
 <li><strong>Entradas:</strong> se o programa usa <code>input()</code>, escreva no campo Entradas o que seria digitado, uma resposta por linha, antes de rodar.</li>
 <li><strong>Parar:</strong> interrompe um programa que travou ou entrou em laço infinito. Programas que passam de ${site.limiteSegundos} segundos são interrompidos sozinhos.</li>
 <li>O código fica salvo como rascunho neste aparelho. Ele não é enviado para lugar nenhum.</li>
+<li><strong>Cuidado com código copiado:</strong> não cole aqui um código que você não entende só porque alguém pediu. Ele roda no seu navegador.</li>
 </ul>
 <h2 id="o-que-roda">O que dá para rodar</h2>
 <p>É o Python ${esc(site.versaoPython)} de verdade (CPython compilado para WebAssembly pelo projeto Pyodide), com a biblioteca padrão: <code>math</code>, <code>random</code>, <code>datetime</code>, <code>json</code>, <code>re</code>, <code>collections</code> e muitos outros módulos.</p>

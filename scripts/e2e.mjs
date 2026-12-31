@@ -24,7 +24,8 @@ const RAIZ = fileURLToPath(new URL('../', import.meta.url));
 const PORTA = Number(process.env.PORTA || 8106);
 const RAPIDO = !!process.env.E2E_RAPIDO;
 const TMP = join(RAIZ, 'test', '.tmp', 'e2e');
-const PERFIL = process.env.PERFIL_CHROME || join(TMP, 'perfil-chrome');
+// Perfil novo a cada execução, para o teste começar sempre sem nada guardado no navegador.
+const PERFIL = join(process.env.PERFIL_CHROME || join(TMP, 'perfil-chrome'), `execucao-${Date.now()}`);
 const DOWNLOADS = join(TMP, 'downloads');
 const CHROME = process.env.CHROME || [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -70,6 +71,7 @@ async function novaPagina(browser, origem, registro, { bloquearExternas = false 
     const texto = m.text();
     if (m.type() === 'error' || /Content Security Policy|Refused to/i.test(texto)) {
       if (bloquearExternas && /net::ERR_FAILED|Failed to load resource/.test(texto)) return; // requisição externa abortada de propósito
+      if (/pagina-que-nao-existe/.test(m.location()?.url || '')) return; // 404 pedido de propósito pelo teste
       registro.console.push(texto);
     }
   });
@@ -284,6 +286,15 @@ async function cenarioPadrao(browser) {
       confere(d.xss === undefined, `código injetado rodou (window.__xss = ${d.xss})`);
     });
 
+    await passo('código colado não consegue usar a rede nem o armazenamento a partir do Python', async () => {
+      await definirCodigo(page, LIVRE, 'import js\nfor nome in ["fetch", "XMLHttpRequest", "WebSocket", "indexedDB", "caches", "Worker"]:\n    print(nome, getattr(js, nome, None))\ntry:\n    js.fetch("https://example.com/?vazou=1")\n    print("PEDIU")\nexcept Exception as erro:\n    print("bloqueado")');
+      await clicar(page, `${LIVRE} .botao-rodar`);
+      await esperarFim(page, LIVRE);
+      const saida = await textoDe(page, `${LIVRE} .lab-saida pre.saida`);
+      confere(saida === 'fetch None\nXMLHttpRequest None\nWebSocket None\nindexedDB None\ncaches None\nWorker None\nbloqueado\n', `saída: ${JSON.stringify(saida)}`);
+      confere(registro.externas.length === 0, `requisição externa feita pelo código do aluno: ${registro.externas}`);
+    });
+
     await passo('erro comum explicado em português, com a linha e o link da página do erro', async () => {
       await definirCodigo(page, LIVRE, 'idade = 20\nprint(idadee)');
       await clicar(page, `${LIVRE} .botao-rodar`);
@@ -359,8 +370,10 @@ async function cenarioPadrao(browser) {
       await page.keyboard.type('print("Ímpar")');
       const digitado = await page.$eval(`${S} .editor-texto`, (a) => a.value);
       confere(digitado === 'n = int(input())\nif n % 2 == 0:\n    print("Par")\nelse:\n    print("Ímpar")', `editor com recuo automático: ${JSON.stringify(digitado)}`);
-      await page.keyboard.press('Tab');
-      confere((await page.$eval(`${S} .editor-texto`, (a) => a.value)).endsWith('    '), 'Tab deveria inserir 4 espaços');
+      await page.keyboard.press('Tab'); // completa até a próxima coluna múltipla de 4, sem tirar o foco do editor
+      confere((await page.$eval(`${S} .editor-texto`, (a) => a.value)).endsWith('print("Ímpar")  '), 'Tab deveria completar o recuo até a próxima coluna múltipla de 4');
+      confere(await page.evaluate((s) => document.activeElement === document.querySelector(`${s} .editor-texto`), S), 'Tab tirou o foco do editor');
+      await page.keyboard.press('Backspace');
       await page.keyboard.press('Backspace');
       await clicar(page, `${S} .botao-verificar`);
       await page.waitForFunction((s) => document.querySelector(`${s} .resumo-ok`), { timeout: 60000 }, S);
@@ -480,21 +493,33 @@ async function cenarioPadrao(browser) {
         return { src: img.src.slice(0, 22), tamanho: img.src.length, alt: img.alt, largura: img.naturalWidth, url: location.href, xss: window.__xss, nome: localStorage.getItem('cdz:nome'), imgs: document.querySelectorAll('main img').length };
       });
       confere(d.src === 'data:image/png;base64,' && d.tamanho > 20000, `imagem do certificado: ${d.src} (${d.tamanho})`);
+      // Guarda o certificado e uma captura da página em test/.tmp/e2e/ para conferência visual.
+      writeFileSync(join(TMP, 'certificado.png'), Buffer.from((await page.$eval('[data-cert="imagem"]', (i) => i.src)).split(',')[1], 'base64'));
+      await page.screenshot({ path: join(TMP, 'pagina-certificado.png') });
       confere(d.nome === 'img src=x onerror=window.__xss=9 Maria da Silva', `nome guardado: ${d.nome}`);
       confere(d.alt.includes('Maria da Silva') && /horas/.test(d.alt) && /sem vínculo com o MEC/.test(d.alt), `alt: ${d.alt}`);
       confere(d.xss === undefined && d.imgs === 1, 'o nome digitado virou HTML');
       confere(d.url === `${raiz}/certificado/`, `a URL mudou: ${d.url}`);
       confere(registro.todas.length === 0, `gerar o certificado fez requisições: ${registro.todas}`);
       const texto = await textoDe(page, 'main');
-      for (const trecho of ['curso livre', 'sem vínculo com o MEC', 'sem verificação por servidor']) confere(texto.includes(trecho), `faltou o aviso "${trecho}" na página do certificado`);
+      for (const trecho of ['curso livre', 'emitido pelo próprio', 'vínculo com o MEC', 'não tem verificação por servidor', 'estimativa']) confere(texto.includes(trecho), `faltou o aviso "${trecho}" na página do certificado`);
       const compartilhar = await page.$eval('[data-pagina-certificado]', (e) => e.dataset.urlCurso);
       confere(/\/python\/$/.test(compartilhar) && !/[?#]/.test(compartilhar), `link de compartilhar: ${compartilhar}`);
+      // O Chrome sem interface segura o segundo download automático da mesma página; por isso aqui o teste
+      // observa o que o botão entrega (nome do arquivo e conteúdo), em vez de esperar o arquivo no disco.
+      await page.evaluate(() => {
+        window.__baixado = null;
+        const criar = URL.createObjectURL.bind(URL);
+        URL.createObjectURL = (blob) => { window.__blob = blob; return criar(blob); };
+        HTMLAnchorElement.prototype.click = function clique() { window.__baixado = { nome: this.download, href: this.href.slice(0, 5) }; };
+      });
       await clicar(page, '[data-cert="baixar"]');
-      let baixou = false;
-      for (let i = 0; i < 50 && !baixou; i += 1) { await espera(100); baixou = readdirSync(DOWNLOADS).includes('certificado-python-do-zero.png'); }
-      confere(baixou, 'o PNG do certificado não foi baixado');
-      const png = readFileSync(join(DOWNLOADS, 'certificado-python-do-zero.png'));
-      confere(png.length > 20000 && png.subarray(1, 4).toString() === 'PNG', 'arquivo baixado não é um PNG');
+      const b = await page.evaluate(async () => {
+        const bytes = new Uint8Array(await window.__blob.arrayBuffer());
+        return { ...window.__baixado, tipo: window.__blob.type, tamanho: bytes.length, assinatura: String.fromCharCode(...bytes.slice(1, 4)) };
+      });
+      confere(b.nome === 'certificado-python-do-zero.png' && b.href === 'blob:', `download do certificado: ${JSON.stringify(b)}`);
+      confere(b.tipo === 'image/png' && b.assinatura === 'PNG' && b.tamanho > 20000, `conteúdo do certificado: ${JSON.stringify(b)}`);
     });
 
     await passo('nenhum service worker registrado e todas as chaves do site usam o prefixo cdz:', async () => {
@@ -528,9 +553,10 @@ async function cenarioPadrao(browser) {
     await passo('página 404 e arquivos de apoio respondem como esperado', async () => {
       const r404 = await page.goto(`${raiz}/pagina-que-nao-existe/`, { waitUntil: 'load' });
       confere(r404.status() === 404 && /não encontrada|não existe/i.test(await textoDe(page, 'main')), 'página 404 inesperada');
-      for (const arquivo of ['robots.txt', 'sitemap.xml', 'manifest.webmanifest', 'favicon.svg', 'og.png']) {
-        const r = await page.goto(`${raiz}/${arquivo}`, { waitUntil: 'load' });
-        confere(r.status() === 200, `${arquivo}: ${r.status()}`);
+      await page.goto(`${raiz}/`, { waitUntil: 'load' });
+      for (const arquivo of ['robots.txt', 'sitemap.xml', 'manifest.webmanifest', 'favicon.svg', 'favicon.ico', 'og.png', 'icone-192.png']) {
+        const status = await page.evaluate(async (u) => (await fetch(u)).status, `${raiz}/${arquivo}`);
+        confere(status === 200, `${arquivo}: ${status}`);
       }
     });
 
@@ -544,6 +570,7 @@ async function cenarioPadrao(browser) {
 
     await page.close();
   } finally {
+    servidor.closeAllConnections();
     await new Promise((r) => servidor.close(r));
   }
 }
@@ -596,6 +623,11 @@ async function cenarioConsentimento(browser) {
       confere(d.consent === '["consent","default",{"ad_storage":"denied","ad_user_data":"denied","ad_personalization":"denied","analytics_storage":"denied"}]', `Consent Mode padrão: ${d.consent}`);
       confere(d.scripts === 0 && d.guardado === null && d.cookies === '', 'algo foi carregado ou gravado antes da escolha');
       confere(registro.externas.length === 0, `requisições externas antes do aceite: ${registro.externas}`);
+      await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+      await page.screenshot({ path: join(TMP, 'consentimento-celular.png') });
+      const largura = await page.evaluate(() => document.documentElement.scrollWidth);
+      await page.setViewport({ width: 1280, height: 900 });
+      confere(largura <= 390, `o aviso de consentimento estoura a largura do celular (${largura}px)`);
     });
 
     await passo('o aviso não impede de estudar: dá para rodar código sem responder', async () => {
@@ -673,6 +705,7 @@ async function cenarioConsentimento(browser) {
     });
     await page.close();
   } finally {
+    servidor.closeAllConnections();
     await new Promise((r) => servidor.close(r));
   }
 }
