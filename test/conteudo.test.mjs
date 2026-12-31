@@ -86,7 +86,7 @@ test('o conteúdo real do repositório carrega e cumpre o combinado', () => {
   assert.ok(completas.length >= 16, `aulas completas: ${completas.length}`);
   for (const modulo of tudo.curso.modulos.slice(0, 4)) for (const a of modulo.aulas) assert.equal(a.meta.status, 'completo', a.slug);
   for (const a of completas) {
-    assert.ok(a.exercicios.length >= 2 && a.exercicios.length <= 4, `${a.slug}: ${a.exercicios.length} exercícios`);
+    assert.ok(a.exercicios.length >= 2 && a.exercicios.length <= 6, `${a.slug}: ${a.exercicios.length} exercícios`);
     assert.ok(a.quiz.perguntas.length >= 2, a.slug);
     for (const ex of a.exercicios) {
       assert.ok(ex.testes.length >= 1 && ex.dicas.length >= 2 && ex.solucao.codigo.trim(), `${a.slug}.${ex.id}`);

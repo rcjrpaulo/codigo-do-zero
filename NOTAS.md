@@ -7,7 +7,7 @@ Decisões tomadas, fontes consultadas e o que ainda está pendente ou incerto. �
 - **Formato do conteúdo**: um arquivo Markdown por aula, com front matter e diretivas `:::` (especificação completa
   no README). O interpretador de Markdown é próprio e pequeno: escapa tudo, não aceita HTML do autor (só `<kbd>`)
   e recusa links que não sejam internos, `https://`, `http://` ou `mailto:`.
-- **Aulas em esqueleto não viram página.** As 29 aulas ainda não escritas aparecem no mapa como "em breve". O
+- **Aulas em esqueleto não viram página.** Uma aula com `status: esqueleto` aparece no mapa como "em breve" (hoje as 45 aulas estão completas). O
   certificado é liberado quando todos os exercícios das aulas **publicadas** estão resolvidos, e a carga horária
   é a soma dos `minutos` dessas aulas, arredondada para baixo em horas inteiras. Quando novas aulas entrarem, quem
   já tinha o certificado continua com a imagem que baixou; para gerar outro, precisa fazer as aulas novas.
@@ -121,9 +121,14 @@ explica isso na seção 9. **A solução de verdade é um domínio próprio**: a
 
 ## Pendente ou incerto
 
-- **29 aulas em esqueleto** (módulos 5 a 13): têm título, objetivos, exercícios planejados e roteiro. Faltam o
-  texto, os exercícios e os testes. Os exercícios extras de laços, listas, textos, dicionários e funções já
-  existem, então há páginas que usam recursos que o curso ainda não ensina (cada solução explica o que usa).
+- **As 45 aulas estão escritas** (31/12/2026): 218 exercícios e 729 testes rodando no validador. As aulas dos
+  módulos 5 a 13 foram escritas por IA e conferidas só pelos testes automáticos; nenhuma foi lida por uma pessoa
+  do começo ao fim. Vale uma leitura humana, sobretudo dos projetos finais.
+- **Botão Rodar em exercícios com arquivo**: o Rodar executa numa pasta vazia e não cria os arquivos dos testes
+  (só o Verificar cria). As aulas de arquivos avisam o aluno. Melhoria possível: o Rodar carregar os arquivos do
+  primeiro teste; ao fazer, atualizar os avisos nas aulas.
+- **Exemplos com sorteio ou conjunto** têm saída diferente a cada build; o HTML desses trechos não é idêntico
+  entre builds.
 - **`emailContato` vazio**: preencher antes de publicar com anúncios ou estatísticas.
 - **Estimativas de tempo**: os `minutos` de cada aula e as faixas do guia "Quanto tempo leva" são estimativas
   nossas, não resultado de pesquisa. O guia diz isso.

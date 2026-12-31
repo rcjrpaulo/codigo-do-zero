@@ -64,7 +64,7 @@ ${m.codigoHtml('python', 'curso = "Python do Zero"\nprint("Bem-vindo ao", curso)
 
 <section class="faixa" aria-labelledby="o-curso">
 <h2 id="o-curso">O curso Python do Zero</h2>
-<p>${e.aulasPublicadas} aulas publicadas, com ${e.exerciciosDeAula} exercícios corrigidos automaticamente${e.aulasEsqueleto ? `. Outras ${e.aulasEsqueleto} aulas já estão planejadas e entram no ar aos poucos` : ''}.</p>
+<p>${e.aulasPublicadas} aulas publicadas, com ${e.exerciciosDeAula} exercícios corrigidos automaticamente${e.aulasEsqueleto ? `. ${e.aulasEsqueleto === 1 ? 'Outra aula já está planejada e entra no ar em breve' : `Outras ${e.aulasEsqueleto} aulas já estão planejadas e entram no ar aos poucos`}` : ''}.</p>
 <ol class="grade-modulos">
 ${dados.modulos.map((mod, i) => `<li class="cartao-modulo${mod.publicadas ? '' : ' em-breve'}"><p class="modulo-num">módulo[${i + 1}]</p><h3>${mod.publicadas ? `<a href="${esc(url(`/python/#modulo-${mod.id}`))}">${esc(mod.titulo)}</a>` : esc(mod.titulo)}</h3><p>${esc(mod.descricao)}</p><p class="nota">${mod.publicadas ? `${mod.publicadas} ${mod.publicadas === 1 ? 'aula' : 'aulas'}${mod.total > mod.publicadas ? ` (+${mod.total - mod.publicadas} em breve)` : ''}` : 'Em breve'}</p></li>`).join('\n')}
 </ol>
