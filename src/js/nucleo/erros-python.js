@@ -599,33 +599,34 @@ const REGRAS = [
   ],
 ];
 
+/** Primeira regra do tipo cuja mensagem casa; null se o erro não tem explicação própria. */
+function acharExplicacao(tipo, mensagem) {
+  for (const [tipos, regex, montar] of REGRAS) {
+    if (![tipos].flat().includes(tipo)) continue;
+    const m = regex.exec(mensagem);
+    if (m) return montar(m);
+  }
+  return null;
+}
+
+/** A sugestão "Did you mean" só aparece no texto do traceback, não na mensagem da exceção. */
+function mensagemComSugestao(erro) {
+  const mensagem = String(erro?.mensagem || '').slice(0, 500);
+  const sugestao = /\. Did you mean: '[^']+'/.exec(String(erro?.texto || '').slice(-600));
+  return sugestao && !mensagem.includes('Did you mean') ? mensagem + sugestao[0] : mensagem;
+}
+
 /**
  * @param {{tipo?:string, mensagem?:string, texto?:string, linha?:number|null}} erro
  * @returns {{titulo:string, explicacao:string, dicas:string[], linha:number|null, pagina:string|null, tipo:string}}
  */
 export function explicarErro(erro) {
   const tipo = String(erro?.tipo || 'Erro').slice(0, 60);
-  let mensagem = String(erro?.mensagem || '').slice(0, 500);
-  // A sugestão "Did you mean" só aparece no texto do traceback, não na mensagem da exceção.
-  const sugestao = /\. Did you mean: '[^']+'/.exec(String(erro?.texto || '').slice(-600));
-  if (sugestao && !mensagem.includes('Did you mean')) mensagem += sugestao[0];
   const linha = Number.isInteger(erro?.linha) && erro.linha > 0 ? erro.linha : null;
-  let achado = null;
-  for (const [tipos, regex, montar] of REGRAS) {
-    const lista = Array.isArray(tipos) ? tipos : [tipos];
-    if (!lista.includes(tipo)) continue;
-    const m = regex.exec(mensagem);
-    if (m) {
-      achado = montar(m);
-      break;
-    }
-  }
-  if (!achado) {
-    achado = {
-      titulo: `O programa parou com um erro (${tipo})`,
-      explicacao: 'Leia a última linha da mensagem do Python abaixo: ela diz o tipo do erro e o motivo.',
-      dicas: ['Procure a linha indicada e confira o que acontece nela, passo a passo.'],
-    };
-  }
+  const achado = acharExplicacao(tipo, mensagemComSugestao(erro)) || {
+    titulo: `O programa parou com um erro (${tipo})`,
+    explicacao: 'Leia a última linha da mensagem do Python abaixo: ela diz o tipo do erro e o motivo.',
+    dicas: ['Procure a linha indicada e confira o que acontece nela, passo a passo.'],
+  };
   return { ...achado, linha, tipo, pagina: Object.hasOwn(PAGINAS_DE_ERRO, tipo) ? PAGINAS_DE_ERRO[tipo] : null };
 }

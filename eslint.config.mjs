@@ -61,8 +61,18 @@ export default defineConfig([
     },
   },
 
+  // Tabela de regras (mensagem do Python -> explicação em português): a ordem importa, e dividir esconderia isso.
+  { name: 'projeto/tabela-de-erros', files: ['src/js/nucleo/erros-python.js'], rules: { 'max-lines': 'off' } },
+
   // Roda dentro do Web Worker, que não enxerga a página.
   { name: 'projeto/worker', files: ['src/js/py-worker.js'], languageOptions: { globals: globals.worker } },
+
+  // Páginas e modelos são texto e HTML em template: dividir separaria a abertura do fechamento das tags.
+  {
+    name: 'projeto/paginas',
+    files: ['scripts/paginas/**', 'scripts/lib/modelos/**'],
+    rules: { 'max-lines-per-function': 'off' },
+  },
 
   // Teste é tabela de casos e laços aninhados: o que importa é cobrir tudo, não o tamanho.
   {

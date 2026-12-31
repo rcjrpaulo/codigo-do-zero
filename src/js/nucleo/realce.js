@@ -15,65 +15,67 @@ const EMBUTIDAS = new Set(
   ).split(' ')
 );
 
+// Cada leitor olha o texto a partir de `i` e devolve o pedaço que reconheceu, ou null.
+function lerComentario(s, i) {
+  if (s[i] !== '#') return null;
+  const fim = s.indexOf('\n', i);
+  return { t: 'com', v: s.slice(i, fim === -1 ? s.length : fim) };
+}
+
+/** Textos: prefixo opcional (f, r, b, fr...), aspas simples, duplas ou triplas. */
+function lerTexto(s, i) {
+  const abertura = /^(?:[fFrRbBuU]{1,2})?("""|'''|"|')/.exec(s.slice(i, i + 5));
+  if (!abertura || (i > 0 && /[A-Za-z0-9_]/.test(s[i - 1]))) return null;
+  const aspas = abertura[1];
+  let j = i + abertura[0].length;
+  while (j < s.length) {
+    if (s[j] === '\\') {
+      j += 2;
+      continue;
+    }
+    if (aspas.length === 1 && s[j] === '\n') break;
+    if (s.startsWith(aspas, j)) {
+      j += aspas.length;
+      break;
+    }
+    j += 1;
+  }
+  return { t: 'str', v: s.slice(i, j) };
+}
+
+function lerNumero(s, i) {
+  if (!/[0-9]/.test(s[i]) || (i > 0 && /[A-Za-z_]/.test(s[i - 1]))) return null;
+  return { t: 'num', v: /^[0-9][0-9_]*(?:\.[0-9_]+)?(?:[eE][+-]?[0-9]+)?/.exec(s.slice(i))[0] };
+}
+
+function lerNome(s, i, partes) {
+  const nome = /^[A-Za-z_\u00c0-\u024f][A-Za-z0-9_\u00c0-\u024f]*/.exec(s.slice(i))?.[0];
+  return nome ? { t: tipoDoNome(nome, s.slice(i + nome.length), partes), v: nome } : null;
+}
+
+function tipoDoNome(nome, resto, partes) {
+  if (PALAVRAS.has(nome)) return 'kw';
+  const antes = partes
+    .slice(-2)
+    .map(p => p.v)
+    .join('');
+  if (/\b(def|class)\s+$/.test(antes)) return 'fn';
+  return EMBUTIDAS.has(nome) && /^\s*\(/.test(resto) ? 'bi' : 'txt';
+}
+
 export function tokenizarPython(codigo) {
   const s = String(codigo);
   const partes = [];
-  const empurra = (t, v) => {
+  let i = 0;
+  while (i < s.length) {
+    const { t, v } = lerComentario(s, i) ||
+      lerTexto(s, i) ||
+      lerNumero(s, i) ||
+      lerNome(s, i, partes) || { t: 'txt', v: s[i] };
     const ultima = partes[partes.length - 1];
     if (ultima && ultima.t === t) ultima.v += v;
     else partes.push({ t, v });
-  };
-  let i = 0;
-  while (i < s.length) {
-    const c = s[i];
-    if (c === '#') {
-      let f = s.indexOf('\n', i);
-      if (f === -1) f = s.length;
-      empurra('com', s.slice(i, f));
-      i = f;
-      continue;
-    }
-    // Textos: prefixo opcional (f, r, b, fr...), aspas simples, duplas ou triplas.
-    const texto = /^(?:[fFrRbBuU]{1,2})?("""|'''|"|')/.exec(s.slice(i, i + 5));
-    if (texto && (i === 0 || !/[A-Za-z0-9_]/.test(s[i - 1]))) {
-      const aspas = texto[1];
-      let j = i + texto[0].length;
-      while (j < s.length) {
-        if (s[j] === '\\') {
-          j += 2;
-          continue;
-        }
-        if (aspas.length === 1 && s[j] === '\n') break;
-        if (s.startsWith(aspas, j)) {
-          j += aspas.length;
-          break;
-        }
-        j += 1;
-      }
-      empurra('str', s.slice(i, Math.min(j, s.length)));
-      i = Math.min(j, s.length);
-      continue;
-    }
-    if (/[0-9]/.test(c) && (i === 0 || !/[A-Za-z_]/.test(s[i - 1]))) {
-      const num = /^[0-9][0-9_]*(?:\.[0-9_]+)?(?:[eE][+-]?[0-9]+)?/.exec(s.slice(i))[0];
-      empurra('num', num);
-      i += num.length;
-      continue;
-    }
-    if (/[A-Za-z_\u00c0-\u024f]/.test(c)) {
-      const nome = /^[A-Za-z_\u00c0-\u024f][A-Za-z0-9_\u00c0-\u024f]*/.exec(s.slice(i))[0];
-      const anterior = partes[partes.length - 1];
-      const depoisDeDef = anterior && /\b(def|class)\s+$/.test((partes[partes.length - 2]?.v || '') + anterior.v);
-      let t = 'txt';
-      if (PALAVRAS.has(nome)) t = 'kw';
-      else if (depoisDeDef) t = 'fn';
-      else if (EMBUTIDAS.has(nome) && /^\s*\(/.test(s.slice(i + nome.length))) t = 'bi';
-      empurra(t, nome);
-      i += nome.length;
-      continue;
-    }
-    empurra('txt', c);
-    i += 1;
+    i += v.length;
   }
   return partes;
 }

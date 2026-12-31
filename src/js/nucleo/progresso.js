@@ -55,61 +55,71 @@ const idExercicioValido = id =>
   !id.split('.').some(parte => PROIBIDAS.has(parte));
 const slugValido = s => typeof s === 'string' && s.length <= 80 && RE_SLUG.test(s) && !PROIBIDAS.has(s);
 
+// Cada limpador recebe um pedaço do progresso guardado e devolve só o que é válido, contando o que jogou fora.
+function limparExercicios(bruto) {
+  const valor = {};
+  let n = 0;
+  let descartados = 0;
+  for (const [id, item] of Object.entries(bruto)) {
+    if (n >= LIMITES.exercicios || !idExercicioValido(id) || !ehObjetoSimples(item) || typeof item.ok !== 'boolean') {
+      descartados += 1;
+      continue;
+    }
+    const t = Number.isInteger(item.t) && item.t >= 0 ? Math.min(item.t, LIMITES.tentativas) : 0;
+    valor[id] = { ok: item.ok, t, em: dataValida(item.em) ? item.em : null };
+    n += 1;
+  }
+  return { valor, descartados };
+}
+
+function limparQuizzes(bruto) {
+  const valor = {};
+  let n = 0;
+  let descartados = 0;
+  for (const [slug, data] of Object.entries(bruto)) {
+    if (n >= LIMITES.quizzes || !slugValido(slug) || !dataValida(data)) {
+      descartados += 1;
+      continue;
+    }
+    valor[slug] = data;
+    n += 1;
+  }
+  return { valor, descartados };
+}
+
+function limparDias(bruto) {
+  const lidos = bruto.slice(0, LIMITES.dias * 2);
+  const validos = lidos.filter(dataValida);
+  return {
+    valor: [...new Set(validos)].sort().slice(-LIMITES.dias),
+    descartados: lidos.length - validos.length,
+  };
+}
+
 /**
  * Recebe qualquer coisa (vinda do localStorage ou de um arquivo importado) e devolve
  * um progresso NOVO e limpo, só com o que é válido. Nunca reaproveita o objeto recebido.
  * @returns {{ok:boolean, progresso:object, descartados:number, motivo?:string}}
  */
 export function validarProgresso(bruto) {
-  const limpo = progressoVazio();
-  if (!ehObjetoSimples(bruto))
-    return { ok: false, progresso: limpo, descartados: 0, motivo: 'O conteúdo não é um progresso do Código do Zero.' };
-  if (bruto.v !== VERSAO)
-    return { ok: false, progresso: limpo, descartados: 0, motivo: 'Versão de progresso desconhecida.' };
-  let descartados = 0;
+  const recusar = motivo => ({ ok: false, progresso: progressoVazio(), descartados: 0, motivo });
+  if (!ehObjetoSimples(bruto)) return recusar('O conteúdo não é um progresso do Código do Zero.');
+  if (bruto.v !== VERSAO) return recusar('Versão de progresso desconhecida.');
 
-  if (ehObjetoSimples(bruto.exercicios)) {
-    const exercicios = Object.create(null);
-    let n = 0;
-    for (const id of Object.keys(bruto.exercicios)) {
-      const item = bruto.exercicios[id];
-      if (n >= LIMITES.exercicios || !idExercicioValido(id) || !ehObjetoSimples(item) || typeof item.ok !== 'boolean') {
-        descartados += 1;
-        continue;
-      }
-      const t = Number.isInteger(item.t) && item.t >= 0 ? Math.min(item.t, LIMITES.tentativas) : 0;
-      const em = dataValida(item.em) ? item.em : null;
-      exercicios[id] = { ok: item.ok, t, em };
-      n += 1;
-    }
-    limpo.exercicios = { ...exercicios };
-  }
-
-  if (ehObjetoSimples(bruto.quizzes)) {
-    const quizzes = Object.create(null);
-    let n = 0;
-    for (const slug of Object.keys(bruto.quizzes)) {
-      if (n >= LIMITES.quizzes || !slugValido(slug) || !dataValida(bruto.quizzes[slug])) {
-        descartados += 1;
-        continue;
-      }
-      quizzes[slug] = bruto.quizzes[slug];
-      n += 1;
-    }
-    limpo.quizzes = { ...quizzes };
-  }
-
-  if (Array.isArray(bruto.dias)) {
-    const dias = new Set();
-    for (const d of bruto.dias.slice(0, LIMITES.dias * 2)) {
-      if (dataValida(d)) dias.add(d);
-      else descartados += 1;
-    }
-    limpo.dias = [...dias].sort().slice(-LIMITES.dias);
-  }
-
-  limpo.ultima = slugValido(bruto.ultima) ? bruto.ultima : null;
-  return { ok: true, progresso: limpo, descartados };
+  const exercicios = limparExercicios(ehObjetoSimples(bruto.exercicios) ? bruto.exercicios : {});
+  const quizzes = limparQuizzes(ehObjetoSimples(bruto.quizzes) ? bruto.quizzes : {});
+  const dias = limparDias(Array.isArray(bruto.dias) ? bruto.dias : []);
+  return {
+    ok: true,
+    progresso: {
+      v: VERSAO,
+      exercicios: exercicios.valor,
+      quizzes: quizzes.valor,
+      dias: dias.valor,
+      ultima: slugValido(bruto.ultima) ? bruto.ultima : null,
+    },
+    descartados: exercicios.descartados + quizzes.descartados + dias.descartados,
+  };
 }
 
 function marcarDia(p, hoje) {
@@ -184,65 +194,56 @@ export function calcularSequencia(dias, hoje = dataLocal()) {
   return { atual, melhor, estudouHoje: conjunto.has(hoje), total: conjunto.size };
 }
 
+function situacaoDaAula(aula, p) {
+  const ids = aula.exercicios || [];
+  const feitos = ids.filter(id => p.exercicios[id]?.ok).length;
+  const publicada = aula.publicada !== false;
+  return {
+    slug: aula.slug,
+    titulo: aula.titulo,
+    publicada,
+    concluida: publicada && ids.length > 0 && feitos === ids.length,
+    feitos,
+    total: ids.length,
+    quiz: !!p.quizzes[aula.slug],
+  };
+}
+
 /**
  * Cruza o progresso com o mapa do curso (assets/dados/curso.json).
  * Uma aula está concluída quando todos os exercícios dela foram resolvidos.
  */
 export function resumoDoCurso(progresso, mapa) {
   const p = validarProgresso(progresso).progresso;
-  const modulos = [];
-  let aulasPublicadas = 0,
-    aulasConcluidas = 0,
-    exerciciosTotal = 0,
-    exerciciosFeitos = 0,
-    minutosConcluidos = 0,
-    minutosTotal = 0;
-  let proxima = null;
-  for (const mod of mapa?.modulos || []) {
-    const aulas = [];
-    for (const aula of mod.aulas || []) {
-      const ids = aula.exercicios || [];
-      const feitos = ids.filter(id => p.exercicios[id]?.ok).length;
-      const publicada = aula.publicada !== false;
-      const concluida = publicada && ids.length > 0 && feitos === ids.length;
-      if (publicada) {
-        aulasPublicadas += 1;
-        exerciciosTotal += ids.length;
-        exerciciosFeitos += feitos;
-        minutosTotal += aula.minutos || 0;
-        if (concluida) {
-          aulasConcluidas += 1;
-          minutosConcluidos += aula.minutos || 0;
-        } else if (!proxima) proxima = aula.slug;
-      }
-      aulas.push({
-        slug: aula.slug,
-        titulo: aula.titulo,
-        publicada,
-        concluida,
-        feitos,
-        total: ids.length,
-        quiz: !!p.quizzes[aula.slug],
-      });
-    }
-    modulos.push({ id: mod.id, titulo: mod.titulo, aulas });
-  }
-  const completo = aulasPublicadas > 0 && aulasConcluidas === aulasPublicadas;
+  const minutos = new Map();
+  const modulos = (mapa?.modulos || []).map(mod => ({
+    id: mod.id,
+    titulo: mod.titulo,
+    aulas: (mod.aulas || []).map(aula => {
+      const situacao = situacaoDaAula(aula, p);
+      minutos.set(situacao, aula.minutos || 0);
+      return situacao;
+    }),
+  }));
+  const publicadas = modulos.flatMap(m => m.aulas).filter(a => a.publicada);
+  const concluidas = publicadas.filter(a => a.concluida);
+  const pendentes = publicadas.filter(a => !a.concluida);
+  const somar = (aulas, valor) => aulas.reduce((n, a) => n + valor(a), 0);
+  const exerciciosTotal = somar(publicadas, a => a.total);
+  const exerciciosFeitos = somar(publicadas, a => a.feitos);
+  const proxima = pendentes[0]?.slug ?? null;
   return {
     modulos,
-    aulasPublicadas,
-    aulasConcluidas,
+    aulasPublicadas: publicadas.length,
+    aulasConcluidas: concluidas.length,
     exerciciosTotal,
     exerciciosFeitos,
-    minutosConcluidos,
-    minutosTotal,
+    minutosConcluidos: somar(concluidas, a => minutos.get(a)),
+    minutosTotal: somar(publicadas, a => minutos.get(a)),
     percentual: exerciciosTotal ? Math.floor((exerciciosFeitos / exerciciosTotal) * 100) : 0,
-    completo,
+    completo: publicadas.length > 0 && pendentes.length === 0,
     proxima,
-    continuar:
-      p.ultima && modulos.some(m => m.aulas.some(a => a.slug === p.ultima && a.publicada && !a.concluida))
-        ? p.ultima
-        : proxima,
+    continuar: pendentes.some(a => a.slug === p.ultima) ? p.ultima : proxima,
   };
 }
 
@@ -330,11 +331,9 @@ export function horasEstimadas(minutos) {
 
 /** Nome para o certificado: só texto, sem quebras, no máximo 60 caracteres. */
 export function limparNome(texto) {
-  return String(texto ?? '')
-    .replace(/[\u0000-\u001f\u007f<>]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 60);
+  // eslint-disable-next-line no-control-regex -- tirar caracteres de controle é o objetivo
+  const semControle = String(texto ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ');
+  return semControle.replace(/\s+/g, ' ').trim().slice(0, 60);
 }
 
 export const ehIdDeExercicio = id => idExercicioValido(id);

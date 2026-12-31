@@ -81,106 +81,91 @@ function contemEmOrdem(saida, esperado) {
   return true;
 }
 
+const reprova = (motivo, mensagem, extra = {}) => ({ passou: false, motivo, mensagem, ...extra });
+
+/** O programa nem chegou ao fim: tempo, saída demais ou erro. */
+function falhaDaExecucao(r) {
+  if (!r || r.tempoEsgotado) {
+    return reprova('tempo', 'O programa demorou demais e foi interrompido. Será que existe um laço que nunca termina?');
+  }
+  if (r.saida_cortada) {
+    return reprova(
+      'saida-grande',
+      'O programa mostrou texto demais e foi interrompido. Confira se algum laço não está repetindo sem parar.'
+    );
+  }
+  return r.erro ? reprova('erro', mensagemDoErro(r.erro), { erro: r.erro }) : null;
+}
+
+function mensagemDoErro(erro) {
+  if (erro.fase !== 'chamada') return 'O programa parou com um erro antes de terminar.';
+  if (erro.tipo !== 'NameError') return 'Seu código rodou, mas deu erro quando o teste usou o que você criou.';
+  const nome = /name '([^']+)'/.exec(erro.mensagem || '');
+  return nome
+    ? `O teste procurou por "${nome[1]}" no seu código e não encontrou. Confira se o nome está escrito exatamente assim.`
+    : 'O teste não encontrou no seu código o nome pedido no enunciado.';
+}
+
+function falhaDaChamada(teste, r) {
+  if (typeof teste.chamada !== 'string') return null;
+  const c = r.chamada || { iguais: false, retorno: '', esperado: String(teste.esperado) };
+  if (c.iguais) return null;
+  let mensagem = `${teste.chamada} deveria devolver ${c.esperado}, mas devolveu ${c.retorno}.`;
+  if (c.retorno === 'None' && c.esperado !== 'None') {
+    mensagem +=
+      ' Quando uma função devolve None, quase sempre faltou o return (print() mostra na tela, mas não devolve o valor).';
+  }
+  return reprova('retorno', mensagem, { esperado: c.esperado, obtido: c.retorno });
+}
+
+function falhaDaSaida(teste, r) {
+  if (typeof teste.saida !== 'string') return null;
+  const esperado = normalizarSaida(teste.saida);
+  const obtido = normalizarSaida(r.saida);
+  const passou = teste.modo === 'contem' ? contemEmOrdem(obtido, esperado) : obtido === esperado;
+  return passou ? null : reprova('saida', mensagemDaSaida(teste.modo, esperado, obtido), { esperado, obtido });
+}
+
+/** A dica mais útil para a diferença encontrada, da mais específica para a mais geral. */
+function mensagemDaSaida(modo, esperado, obtido) {
+  if (obtido === '') return 'O programa rodou, mas não mostrou nada. Faltou usar print()?';
+  if (modo === 'contem') return 'A saída precisa conter, nesta ordem, as linhas esperadas.';
+  if (simplificar(obtido) === simplificar(esperado))
+    return 'Quase! O conteúdo está certo, a diferença está só em maiúsculas e minúsculas, acentos, pontuação ou espaços. Compare letra por letra.';
+  const [pedidas, mostradas] = [esperado.split('\n').length, obtido.split('\n').length];
+  if (pedidas !== mostradas)
+    return (
+      `A saída esperada tem ${pedidas} linha(s) e a sua tem ${mostradas}. ` +
+      'Lembre: o texto que você coloca dentro de input() não conta, só o que sai com print().'
+    );
+  return 'A saída do programa ficou diferente da esperada.';
+}
+
+function falhaDosArquivos(teste, r) {
+  for (const [nome, conteudo] of Object.entries(teste.arquivosEsperados || {})) {
+    const lido = r.arquivos ? r.arquivos[nome] : null;
+    if (lido === null || lido === undefined)
+      return reprova('arquivo', `O programa deveria ter criado o arquivo ${nome}, mas ele não existe.`);
+    const [esperado, obtido] = [normalizarSaida(conteudo), normalizarSaida(lido)];
+    if (obtido !== esperado)
+      return reprova('arquivo', `O conteúdo do arquivo ${nome} ficou diferente do esperado.`, { esperado, obtido });
+  }
+  return null;
+}
+
 /**
- * Decide se um teste passou.
+ * Decide se um teste passou. As conferências param na primeira falha.
  * @param teste   teste do exercício (entrada, saida, modo, chamada, esperado, arquivosEsperados)
  * @param r       resultado do harness (ou {tempoEsgotado:true})
  * @returns {{passou:boolean, motivo:string, mensagem:string, esperado?:string, obtido?:string}}
  */
 export function avaliarTeste(teste, r) {
-  if (!r || r.tempoEsgotado) {
-    return {
-      passou: false,
-      motivo: 'tempo',
-      mensagem: 'O programa demorou demais e foi interrompido. Será que existe um laço que nunca termina?',
-    };
-  }
-  if (r.saida_cortada) {
-    return {
-      passou: false,
-      motivo: 'saida-grande',
-      mensagem:
-        'O programa mostrou texto demais e foi interrompido. Confira se algum laço não está repetindo sem parar.',
-    };
-  }
-  if (r.erro) {
-    if (r.erro.fase === 'chamada' && r.erro.tipo === 'NameError') {
-      const nome = /name '([^']+)'/.exec(r.erro.mensagem || '');
-      return {
-        passou: false,
-        motivo: 'erro',
-        erro: r.erro,
-        mensagem: nome
-          ? `O teste procurou por "${nome[1]}" no seu código e não encontrou. Confira se o nome está escrito exatamente assim.`
-          : 'O teste não encontrou no seu código o nome pedido no enunciado.',
-      };
-    }
-    return {
-      passou: false,
-      motivo: 'erro',
-      erro: r.erro,
-      mensagem:
-        r.erro.fase === 'chamada'
-          ? 'Seu código rodou, mas deu erro quando o teste usou o que você criou.'
-          : 'O programa parou com um erro antes de terminar.',
-    };
-  }
-
-  if (typeof teste.chamada === 'string') {
-    const c = r.chamada || { iguais: false, retorno: '', esperado: String(teste.esperado) };
-    if (!c.iguais) {
-      let mensagem = `${teste.chamada} deveria devolver ${c.esperado}, mas devolveu ${c.retorno}.`;
-      if (c.retorno === 'None' && c.esperado !== 'None') {
-        mensagem +=
-          ' Quando uma função devolve None, quase sempre faltou o return (print() mostra na tela, mas não devolve o valor).';
-      }
-      return { passou: false, motivo: 'retorno', mensagem, esperado: c.esperado, obtido: c.retorno };
-    }
-  }
-
-  if (typeof teste.saida === 'string') {
-    const esperado = normalizarSaida(teste.saida);
-    const obtido = normalizarSaida(r.saida);
-    const passou = teste.modo === 'contem' ? contemEmOrdem(obtido, esperado) : obtido === esperado;
-    if (!passou) {
-      let mensagem = 'A saída do programa ficou diferente da esperada.';
-      if (obtido === '') {
-        mensagem = 'O programa rodou, mas não mostrou nada. Faltou usar print()?';
-      } else if (teste.modo !== 'contem' && simplificar(obtido) === simplificar(esperado)) {
-        mensagem =
-          'Quase! O conteúdo está certo, a diferença está só em maiúsculas e minúsculas, acentos, pontuação ou espaços. Compare letra por letra.';
-      } else if (teste.modo !== 'contem' && obtido.split('\n').length !== esperado.split('\n').length) {
-        mensagem =
-          `A saída esperada tem ${esperado.split('\n').length} linha(s) e a sua tem ${obtido.split('\n').length}. ` +
-          'Lembre: o texto que você coloca dentro de input() não conta, só o que sai com print().';
-      } else if (teste.modo === 'contem') {
-        mensagem = 'A saída precisa conter, nesta ordem, as linhas esperadas.';
-      }
-      return { passou: false, motivo: 'saida', mensagem, esperado, obtido };
-    }
-  }
-
-  for (const [nome, conteudo] of Object.entries(teste.arquivosEsperados || {})) {
-    const lido = r.arquivos ? r.arquivos[nome] : null;
-    if (lido === null || lido === undefined) {
-      return {
-        passou: false,
-        motivo: 'arquivo',
-        mensagem: `O programa deveria ter criado o arquivo ${nome}, mas ele não existe.`,
-      };
-    }
-    if (normalizarSaida(lido) !== normalizarSaida(conteudo)) {
-      return {
-        passou: false,
-        motivo: 'arquivo',
-        mensagem: `O conteúdo do arquivo ${nome} ficou diferente do esperado.`,
-        esperado: normalizarSaida(conteudo),
-        obtido: normalizarSaida(lido),
-      };
-    }
-  }
-
-  return { passou: true, motivo: 'ok', mensagem: 'Passou.' };
+  return (
+    falhaDaExecucao(r) ||
+    falhaDaChamada(teste, r) ||
+    falhaDaSaida(teste, r) ||
+    falhaDosArquivos(teste, r) || { passou: true, motivo: 'ok', mensagem: 'Passou.' }
+  );
 }
 
 /** Junta os eventos do harness (saida, pergunta, entrada, aviso) em um texto só, como num terminal. */

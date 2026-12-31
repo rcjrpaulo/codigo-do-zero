@@ -16,6 +16,7 @@ export function urlSegura(url) {
   const limpa = url.trim();
   if (!limpa || limpa.length > 2000) return null;
   // Caracteres de controle e espaços dentro do esquema são truque clássico ("java\nscript:").
+  // eslint-disable-next-line no-control-regex -- procurar caracteres de controle é o objetivo
   if (/[\u0000-\u001f\u007f]/.test(limpa)) return null;
   if (limpa.startsWith('#')) return limpa;
   if (limpa.startsWith('/')) return limpa.startsWith('//') || limpa.startsWith('/\\') ? null : limpa;
