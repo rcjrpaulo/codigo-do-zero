@@ -508,6 +508,13 @@ test('editor: Tab recua até o próximo múltiplo de 4, bloco inteiro e Shift+Ta
   assert.equal(ed.el.querySelector('.editor-linhas').textContent, '1\n2\n');
 });
 
+test('editor: Tab no início do texto, com a primeira linha vazia, recua quatro espaços', async () => {
+  const { pg, ed, posicionar } = await abrirEditor({ codigo: '\nx' });
+  posicionar(0);
+  pg.tecla(ed.area, 'Tab');
+  assert.equal(ed.valor, '    \nx');
+});
+
 test('editor: Enter mantém o recuo e aprofunda depois de dois-pontos; Backspace apaga um nível', async () => {
   const { pg, ed, posicionar } = await abrirEditor({});
   assert.equal(ed.valor, '');
