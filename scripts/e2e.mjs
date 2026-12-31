@@ -623,11 +623,21 @@ async function cenarioConsentimento(browser) {
       confere(d.consent === '["consent","default",{"ad_storage":"denied","ad_user_data":"denied","ad_personalization":"denied","analytics_storage":"denied"}]', `Consent Mode padrão: ${d.consent}`);
       confere(d.scripts === 0 && d.guardado === null && d.cookies === '', 'algo foi carregado ou gravado antes da escolha');
       confere(registro.externas.length === 0, `requisições externas antes do aceite: ${registro.externas}`);
+      // No celular: o aviso cabe inteiro na tela e não cobre a página toda.
       await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+      await page.reload({ waitUntil: 'networkidle0' });
+      await page.waitForSelector('.consentimento');
       await page.screenshot({ path: join(TMP, 'consentimento-celular.png') });
-      const largura = await page.evaluate(() => document.documentElement.scrollWidth);
+      const cel = await page.evaluate(() => {
+        const r = document.querySelector('.consentimento').getBoundingClientRect();
+        return { largura: document.documentElement.scrollWidth, topo: Math.round(r.top), base: Math.round(r.bottom), esquerda: Math.round(r.left), direita: Math.round(r.right), altura: Math.round(r.height) };
+      });
       await page.setViewport({ width: 1280, height: 900 });
-      confere(largura <= 390, `o aviso de consentimento estoura a largura do celular (${largura}px)`);
+      await page.reload({ waitUntil: 'networkidle0' });
+      await page.waitForSelector('.consentimento');
+      confere(cel.largura <= 390 && cel.esquerda >= 0 && cel.direita <= 390 && cel.topo >= 0 && cel.base <= 844, `aviso fora da tela do celular: ${JSON.stringify(cel)}`);
+      confere(cel.altura < 844 * 0.6, `o aviso cobre mais da metade da tela do celular: ${JSON.stringify(cel)}`);
+      confere(registro.externas.length === 0, `requisições externas antes do aceite: ${registro.externas}`);
     });
 
     await passo('o aviso não impede de estudar: dá para rodar código sem responder', async () => {
