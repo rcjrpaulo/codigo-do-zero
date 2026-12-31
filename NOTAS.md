@@ -64,7 +64,7 @@ Decisões tomadas, fontes consultadas e o que ainda está pendente ou incerto. �
 - **Tudo o que vem do `localStorage`, de arquivo importado ou do mapa do curso é validado** antes do uso: ids
   por expressão regular, datas reais, limites de tamanho e de quantidade, objetos sempre recriados (nunca
   reaproveitados), `__proto__`/`constructor`/`prototype` recusados. Nenhum parâmetro de URL é lido.
-- **Cadeia de dependências**: 1 dependência de produção (`pyodide`) e 1 de desenvolvimento (`puppeteer-core`),
+- **Cadeia de dependências**: 1 dependência de produção (`pyodide`) e 3 de desenvolvimento (`puppeteer-core`, `c8` e `jsdom`),
   versões exatas, `package-lock.json` no repositório, `npm ci` e `npm audit --audit-level=high` no CI,
   Dependabot semanal para npm e GitHub Actions. Nenhum script de terceiros em tempo de execução.
 - **GitHub Actions**: `permissions: contents: read` por padrão; `pages: write` e `id-token: write` só no job de

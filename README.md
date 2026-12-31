@@ -34,7 +34,7 @@ Toque em um print para abrir a página no site.
 Requisitos: Node 22 ou mais novo. Para o `npm run e2e`, Google Chrome instalado.
 
 ```bash
-npm ci               # instala o Pyodide (dependência) e o puppeteer-core (só para o e2e)
+npm ci               # instala o Pyodide (dependência) e as ferramentas de teste (c8, jsdom e puppeteer-core)
 npm run validar      # roda todas as soluções e exemplos no Pyodide e confere os testes
 npm test             # testes unitários (node --test)
 npm run coverage     # os mesmos testes, com cobertura: falha abaixo de 99% (linhas, statements, funções e branches)
