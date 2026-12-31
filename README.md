@@ -1,10 +1,22 @@
 # Código do Zero
 
+**Acesse o site: [rcjrpaulo.github.io/codigo-do-zero](https://rcjrpaulo.github.io/codigo-do-zero/)**
+
 Curso gratuito e interativo de Python em português. O aluno lê uma explicação curta, escreve código e roda
 **direto no navegador** (Python de verdade, via Pyodide/WebAssembly), e os exercícios são corrigidos na hora.
 Sem cadastro, sem instalar nada, com o progresso guardado no próprio aparelho.
 
 O primeiro curso se chama **Python do Zero**. O site é 100% estático: `npm run build` gera a pasta `dist/`.
+
+## Exemplos
+
+Toque em um print para abrir a página no site.
+
+[![Página inicial](docs/prints/inicio.png)](https://rcjrpaulo.github.io/codigo-do-zero/)
+
+| [Interpretador Python rodando](https://rcjrpaulo.github.io/codigo-do-zero/interpretador-python-online/) | [Aula](https://rcjrpaulo.github.io/codigo-do-zero/python/if-else/) | [Mapa do curso](https://rcjrpaulo.github.io/codigo-do-zero/python/) |
+| :---: | :---: | :---: |
+| <a href="https://rcjrpaulo.github.io/codigo-do-zero/interpretador-python-online/"><img src="docs/prints/interpretador.png" alt="Interpretador Python rodando" height="360"></a> | <a href="https://rcjrpaulo.github.io/codigo-do-zero/python/if-else/"><img src="docs/prints/aula.png" alt="Aula" height="360"></a> | <a href="https://rcjrpaulo.github.io/codigo-do-zero/python/"><img src="docs/prints/mapa.png" alt="Mapa do curso" height="360"></a> |
 
 ## O que tem no site
 
