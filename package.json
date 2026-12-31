@@ -5,7 +5,7 @@
   "description": "Código do Zero: curso gratuito e interativo de Python em português, que roda no navegador.",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.22.1"
   },
   "scripts": {
     "build": "node scripts/build.mjs",
