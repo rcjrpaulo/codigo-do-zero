@@ -42,9 +42,8 @@ Como no projeto da agenda, cada item vira uma função que **devolve** um valor,
 |---|---|---|
 | 1 | `separar_palavras(texto)` | Lista de palavras limpas |
 | 2 | `contar_palavras(texto)` | Dicionário: palavra e quantidade |
-| 3 | `mais_usadas(texto, n)` | Lista com as `n` palavras mais frequentes |
-| 4 | `maior_palavra(texto)` | A palavra com mais letras |
-| 5 | Relatório lido de `texto.txt` | Nada: mostra na tela |
+| 3 | `mais_usadas(texto, n)` e `maior_palavra(texto)` | As `n` palavras mais frequentes, e a palavra com mais letras |
+| 4 | Relatório lido de `texto.txt` | Nada: mostra na tela |
 
 Cada função usa a anterior. Por isso a etapa 1 é a mais importante: se a separação das palavras estiver errada, todo o resto conta errado.
 
@@ -292,12 +291,20 @@ contar_palavras("")
 ```
 :::fim
 
-:::exercicio etapa-3-mais-usadas
-titulo: "Etapa 3: as palavras mais usadas"
+:::exercicio etapa-3-mais-usadas-e-maior
+titulo: "Etapa 3: as mais usadas e a maior palavra"
 
-Crie a função `mais_usadas`, que recebe um texto e um número `n`, e devolve uma lista com as `n` palavras mais frequentes. Cada item da lista é uma tupla `(palavra, quantidade)`. A ordem é da mais usada para a menos usada, e palavras com a mesma quantidade ficam em ordem alfabética. Se o texto tiver menos de `n` palavras diferentes, a lista traz todas.
+Duas funções que tiram conclusões a partir das etapas anteriores.
 
-Exemplo: `mais_usadas("Sol, sol e mar. Mar, sol!", 2)` devolve `[("sol", 3), ("mar", 2)]`.
+**`mais_usadas(texto, n)`** devolve uma lista com as `n` palavras mais frequentes do texto. Cada item é uma tupla `(palavra, quantidade)`. A ordem é da mais usada para a menos usada, e palavras com a mesma quantidade ficam em ordem alfabética. Se o texto tiver menos de `n` palavras diferentes, a lista traz todas.
+
+**`maior_palavra(texto)`** devolve a palavra com mais letras, já limpa (minúscula e sem pontuação). Em caso de empate, vale a que aparece **primeiro** no texto. Para um texto sem palavras, devolve um texto vazio, `""`.
+
+Exemplos:
+
+- `mais_usadas("Sol, sol e mar. Mar, sol!", 2)` devolve `[("sol", 3), ("mar", 2)]`
+- `maior_palavra("O gato dorme no telhado.")` devolve `"telhado"`
+- `maior_palavra("sol mar céu")` devolve `"sol"`
 
 As funções das etapas anteriores e a função `pegar_quantidade`, para usar como `key`, já estão no código inicial.
 
@@ -330,13 +337,20 @@ def pegar_quantidade(par):
 def mais_usadas(texto, n):
     """Devolve as n palavras mais frequentes, como tuplas (palavra, quantidade)."""
     pass
+
+
+def maior_palavra(texto):
+    """Devolve a palavra com mais letras (a primeira, em caso de empate)."""
+    pass
 ```
 :::dica
-Comece pegando os pares em ordem alfabética: `pares = sorted(contar_palavras(texto).items())`. Essa ordem é a que vai valer nos empates.
+Em `mais_usadas`, comece pegando os pares em ordem alfabética: `pares = sorted(contar_palavras(texto).items())`. Essa ordem é a que vai valer nos empates.
 :::dica
-Agora ordene pela quantidade, da maior para a menor: `pares = sorted(pares, key=pegar_quantidade, reverse=True)`. O nome da função vai sem parênteses.
+Depois ordene pela quantidade, da maior para a menor: `pares = sorted(pares, key=pegar_quantidade, reverse=True)`. O nome da função vai sem parênteses. Para devolver só os `n` primeiros, use uma fatia: `return pares[:n]`. Se a lista tiver menos de `n` itens, a fatia devolve o que houver, sem erro.
 :::dica
-Para devolver só os `n` primeiros, use uma fatia: `return pares[:n]`. Se a lista tiver menos de `n` itens, a fatia devolve o que houver, sem erro.
+`maior_palavra` é o padrão do "campeão até agora", que você usou para achar o maior número de uma lista, comparando pelo tamanho: `len(palavra) > len(maior)`. Comece com `maior = ""`: o texto vazio tem tamanho zero, qualquer palavra ganha dele, e ele já é a resposta certa quando não há palavras.
+:::dica
+Na comparação de `maior_palavra`, use `>` e não `>=`. Com `>`, uma palavra do mesmo tamanho não toma o lugar da campeã, e a primeira que apareceu continua valendo.
 :::solucao
 ```python
 SINAIS = '.,;:!?()"'
@@ -368,8 +382,19 @@ def mais_usadas(texto, n):
     pares = sorted(contar_palavras(texto).items())
     pares = sorted(pares, key=pegar_quantidade, reverse=True)
     return pares[:n]
+
+
+def maior_palavra(texto):
+    """Devolve a palavra com mais letras (a primeira, em caso de empate)."""
+    maior = ""
+    for palavra in separar_palavras(texto):
+        if len(palavra) > len(maior):
+            maior = palavra
+    return maior
 ```
-São três linhas, cada uma com um trabalho. A primeira pede a contagem, transforma em pares com `items()` e ordena em ordem alfabética (tuplas são comparadas pelo primeiro item, a palavra). A segunda reordena pela quantidade: o `sorted()` chama `pegar_quantidade` para cada par e usa o número devolvido para decidir a ordem, e o `reverse=True` coloca os maiores na frente. Como o `sorted()` preserva a ordem anterior entre itens empatados, as palavras com a mesma quantidade continuam em ordem alfabética. A terceira corta a lista com uma fatia. Sem a primeira ordenação, a ordem nos empates dependeria da ordem em que as palavras aparecem no texto.
+`mais_usadas` tem três linhas, cada uma com um trabalho. A primeira pede a contagem, transforma em pares com `items()` e ordena em ordem alfabética (tuplas são comparadas pelo primeiro item, a palavra). A segunda reordena pela quantidade: o `sorted()` chama `pegar_quantidade` para cada par e usa o número devolvido para decidir a ordem, e o `reverse=True` coloca os maiores na frente. Como o `sorted()` preserva a ordem anterior entre itens empatados, as palavras com a mesma quantidade continuam em ordem alfabética. A terceira corta a lista com uma fatia. Sem a primeira ordenação, a ordem nos empates dependeria da ordem em que as palavras aparecem no texto.
+
+Em `maior_palavra`, a variável `maior` guarda a campeã até o momento, e cada palavra a desafia pelo tamanho. Começar com `""` resolve dois problemas de uma vez: não é preciso tratar a primeira palavra de forma especial, e o caso do texto sem palavras já devolve a resposta certa. A escolha entre `>` e `>=` é o que define o desempate: com `>`, só uma palavra estritamente maior assume o posto, então a primeira das empatadas fica. Como a função usa `separar_palavras`, a pontuação grudada não conta como letra: em `telhado.`, o ponto já foi embora.
 :::teste As duas mais usadas
 ```chamada
 mais_usadas("Sol, sol e mar. Mar, sol!", 2)
@@ -384,13 +409,6 @@ mais_usadas("o rato roeu a roupa, o rato fugiu e a roupa rasgou", 3)
 ```esperado
 [("a", 2), ("o", 2), ("rato", 2)]
 ```
-:::teste Só a campeã
-```chamada
-mais_usadas("um dois dois três três três", 1)
-```
-```esperado
-[("três", 3)]
-```
 :::teste Pedido maior que o número de palavras
 ```chamada
 mais_usadas("Sol, sol e mar. Mar, sol!", 5)
@@ -398,97 +416,33 @@ mais_usadas("Sol, sol e mar. Mar, sol!", 5)
 ```esperado
 [("sol", 3), ("mar", 2), ("e", 1)]
 ```
-:::fim
-
-:::exercicio etapa-4-maior-palavra
-titulo: "Etapa 4: a maior palavra"
-
-Crie a função `maior_palavra`, que recebe um texto e devolve a palavra com mais letras, já limpa (minúscula e sem pontuação). Em caso de empate, vale a que aparece **primeiro** no texto. Para um texto sem palavras, ela devolve um texto vazio, `""`.
-
-Exemplos:
-
-- `maior_palavra("O gato dorme no telhado.")` devolve `"telhado"`
-- `maior_palavra("sol mar céu")` devolve `"sol"`
-
-:::inicial
-```python
-SINAIS = '.,;:!?()"'
-
-
-def separar_palavras(texto):
-    """Devolve a lista de palavras do texto, em minúsculas e sem pontuação."""
-    texto = texto.lower()
-    for sinal in SINAIS:
-        texto = texto.replace(sinal, " ")
-    return texto.split()
-
-
-def maior_palavra(texto):
-    """Devolve a palavra com mais letras (a primeira, em caso de empate)."""
-    pass
-```
-:::dica
-É o padrão do "campeão até agora", que você usou para achar o maior número de uma lista. A diferença é que a comparação é pelo tamanho: `len(palavra) > len(maior)`.
-:::dica
-Comece com `maior = ""`. O texto vazio tem tamanho zero, então qualquer palavra ganha dele, e ele já é a resposta certa quando não há palavras.
-:::dica
-Use `>` e não `>=`. Com `>`, uma palavra do mesmo tamanho não toma o lugar da campeã, e a primeira que apareceu continua valendo.
-:::solucao
-```python
-SINAIS = '.,;:!?()"'
-
-
-def separar_palavras(texto):
-    """Devolve a lista de palavras do texto, em minúsculas e sem pontuação."""
-    texto = texto.lower()
-    for sinal in SINAIS:
-        texto = texto.replace(sinal, " ")
-    return texto.split()
-
-
-def maior_palavra(texto):
-    """Devolve a palavra com mais letras (a primeira, em caso de empate)."""
-    maior = ""
-    for palavra in separar_palavras(texto):
-        if len(palavra) > len(maior):
-            maior = palavra
-    return maior
-```
-A variável `maior` guarda a campeã até o momento, e cada palavra a desafia pelo tamanho. Começar com `""` resolve dois problemas de uma vez: não é preciso tratar a primeira palavra de forma especial, e o caso do texto sem palavras já devolve a resposta certa. A escolha entre `>` e `>=` é o que define o desempate: com `>`, só uma palavra estritamente maior assume o posto, então a primeira das empatadas fica. Como a função usa `separar_palavras`, a pontuação grudada não conta como letra: em `telhado.`, o ponto já foi embora.
-:::teste Maior no fim da frase
+:::teste Maior palavra no fim da frase
 ```chamada
 maior_palavra("O gato dorme no telhado.")
 ```
 ```esperado
 "telhado"
 ```
-:::teste Empate: vale a primeira
+:::teste Maior palavra: no empate vale a primeira
 ```chamada
 maior_palavra("sol mar céu")
 ```
 ```esperado
 "sol"
 ```
-:::teste Palavra com hífen e pontuação
+:::teste Palavra com hífen e texto vazio
 ```chamada
-maior_palavra("Vi um beija-flor, lindo!")
+[maior_palavra("Vi um beija-flor, lindo!"), maior_palavra(""), mais_usadas("", 3)]
 ```
 ```esperado
-"beija-flor"
-```
-:::teste Texto vazio
-```chamada
-maior_palavra("")
-```
-```esperado
-""
+["beija-flor", "", []]
 ```
 :::fim
 
-:::exercicio etapa-5-relatorio
-titulo: "Etapa 5: o relatório completo"
+:::exercicio etapa-4-relatorio
+titulo: "Etapa 4: o relatório completo"
 
-Agora junte tudo. O código inicial tem as quatro funções prontas. Falta:
+Agora junte tudo. O código inicial tem as funções das etapas anteriores prontas. Falta:
 
 1. `contar_letras(texto)`: devolve quantos caracteres do texto são letras. Lembrete: `caractere.isalpha()` diz se um caractere é uma letra.
 2. `contar_frases(texto)`: devolve a soma das quantidades de `.`, `!` e `?` no texto. É uma aproximação simples e boa para textos comuns.

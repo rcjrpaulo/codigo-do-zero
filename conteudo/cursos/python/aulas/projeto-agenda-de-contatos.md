@@ -81,10 +81,9 @@ A tentação é começar pelo menu, que é a parte que aparece. Resista. O menu 
 | Etapa | O que você escreve | Como é testada |
 |---|---|---|
 | 1 | `adicionar(agenda, nome, telefone)` | Um programa curto mostra o dicionário |
-| 2 | `procurar(agenda, nome)` e `remover(agenda, nome)` | O site chama as funções |
-| 3 | `listar(agenda)` | O site chama a função |
-| 4 | `salvar(agenda, nome_do_arquivo)` e `carregar(nome_do_arquivo)` | O site confere o arquivo |
-| 5 | O menu, que junta tudo | Sessões completas de uso |
+| 2 | `procurar(agenda, nome)`, `remover(agenda, nome)` e `listar(agenda)` | O site chama as funções |
+| 3 | `salvar(agenda, nome_do_arquivo)` e `carregar(nome_do_arquivo)` | O site confere o arquivo |
+| 4 | O menu, que junta tudo | Sessões completas de uso |
 
 Repare em uma escolha: quase todas as funções **devolvem** valores em vez de mostrar na tela. `procurar` devolve o telefone, `listar` devolve as linhas prontas. Quem fala com a pessoa é só o menu. Funções que devolvem são fáceis de testar e podem ser reaproveitadas em outro programa, com outra cara.
 
@@ -188,21 +187,23 @@ Padaria do Zé
 ```
 :::fim
 
-:::exercicio etapa-2-procurar-e-remover
-titulo: "Etapa 2: procurar e remover"
+:::exercicio etapa-2-procurar-remover-listar
+titulo: "Etapa 2: procurar, remover e listar"
 
-Crie duas funções:
+Crie as três funções de consulta da agenda. Nenhuma delas usa `print()` nem `input()`:
 
 - `procurar(agenda, nome)`: devolve o telefone do contato, ou `None` se o nome não está na agenda.
 - `remover(agenda, nome)`: se o nome está na agenda, apaga o contato e devolve `True`. Se não está, não mexe em nada e devolve `False`.
+- `listar(agenda)`: devolve uma **lista de textos**, um para cada contato, no formato `nome: telefone`, em ordem alfabética de nome. Para uma agenda vazia, devolve uma lista vazia.
 
-Exemplos, com `agenda = {"Ana": "11 91234-0001"}`:
+Exemplos, com `agenda = {"Bruno": "21 99876-0002", "Ana": "11 91234-0001"}`:
 
 - `procurar(agenda, "Ana")` devolve `"11 91234-0001"`
 - `procurar(agenda, "Zeca")` devolve `None`
 - `remover(agenda, "Zeca")` devolve `False`
+- `listar(agenda)` devolve `["Ana: 11 91234-0001", "Bruno: 21 99876-0002"]`
 
-Nenhuma das duas pode dar erro quando o nome não existe.
+Nenhuma das três pode dar erro quando o nome não existe ou a agenda está vazia.
 
 :::inicial
 ```python
@@ -219,11 +220,18 @@ def procurar(agenda, nome):
 def remover(agenda, nome):
     """Apaga o contato e devolve True. Devolve False se ele não existe."""
     pass
+
+
+def listar(agenda):
+    """Devolve uma lista de textos "nome: telefone", em ordem alfabética."""
+    pass
 ```
 :::dica
-`agenda[nome]` dá `KeyError` quando a chave não existe. O método `get` não dá erro: `agenda.get(nome)` devolve o valor ou `None`.
+Em `procurar`, `agenda[nome]` daria `KeyError` quando a chave não existe. O método `get` não dá erro: `agenda.get(nome)` devolve o valor ou `None`.
 :::dica
 Em `remover`, teste primeiro com `if nome in agenda:`. Dentro do `if`, apague com `del agenda[nome]` e devolva `True`. Depois do `if`, devolva `False`.
+:::dica
+Em `listar`, comece com `linhas = []` e percorra os nomes em ordem: `for nome in sorted(agenda):`. A cada volta, `linhas.append(f"{nome}: {agenda[nome]}")`. No fim, fora do laço, `return linhas`.
 :::solucao
 ```python
 def adicionar(agenda, nome, telefone):
@@ -242,8 +250,20 @@ def remover(agenda, nome):
         del agenda[nome]
         return True
     return False
+
+
+def listar(agenda):
+    """Devolve uma lista de textos "nome: telefone", em ordem alfabética."""
+    linhas = []
+    for nome in sorted(agenda):
+        linhas.append(f"{nome}: {agenda[nome]}")
+    return linhas
 ```
-`procurar` aproveita o `get()`, que já tem o comportamento pedido: o valor quando a chave existe, `None` quando não existe. `remover` precisa do teste com `in`, porque `del` em chave que não existe dá `KeyError`. O `True` ou `False` devolvido não é enfeite: é com ele que o menu vai escolher entre "Contato removido." e "Contato não encontrado.". Nenhuma das funções usa `print()`. Elas informam o resultado, e quem chamou decide o que dizer à pessoa.
+`procurar` aproveita o `get()`, que já tem o comportamento pedido: o valor quando a chave existe, `None` quando não existe. `remover` precisa do teste com `in`, porque `del` em chave que não existe dá `KeyError`. O `True` ou `False` devolvido não é enfeite: é com ele que o menu vai escolher entre "Contato removido." e "Contato não encontrado.".
+
+`listar` usa o padrão de montar uma lista dentro da função: começa vazia, cresce com `append()` e é devolvida depois do laço. O `sorted(agenda)` entrega os nomes em ordem alfabética sem alterar o dicionário. Com a agenda vazia, o laço não dá nenhuma volta e a função devolve `[]`, que é o que o menu precisa para avisar que não há contatos.
+
+Nenhuma das funções usa `print()`. Elas informam o resultado, e quem chamou decide o que dizer à pessoa. Uma limitação para você conhecer: essa ordenação simples compara os caracteres pelo código de cada um, então nomes começados com minúscula ou com letra acentuada vão para o fim da lista. Resolver isso é uma boa melhoria para depois.
 :::teste Procurar um contato que existe
 ```chamada
 procurar({"Ana": "11 91234-0001", "Bruno": "21 99876-0002"}, "Bruno")
@@ -258,87 +278,38 @@ procurar({"Ana": "11 91234-0001"}, "Zeca")
 ```esperado
 None
 ```
-:::teste Remover um contato que existe
+:::teste Remover: contato que existe e contato que não existe
 ```chamada
-remover({"Ana": "11 91234-0001", "Bruno": "21 99876-0002"}, "Ana")
+[remover({"Ana": "11 91234-0001", "Bruno": "21 99876-0002"}, "Ana"), remover({"Ana": "11 91234-0001"}, "Zeca")]
 ```
 ```esperado
-True
+[True, False]
 ```
-:::teste Remover um contato que não existe
-```chamada
-remover({"Ana": "11 91234-0001"}, "Zeca")
-```
-```esperado
-False
-```
-:::teste Procurar e remover em agenda vazia
-```chamada
-[procurar({}, "Ana"), remover({}, "Ana")]
-```
-```esperado
-[None, False]
-```
-:::fim
-
-:::exercicio etapa-3-listar
-titulo: "Etapa 3: listar em ordem alfabética"
-
-Crie a função `listar`, que recebe a agenda e devolve uma **lista de textos**, um para cada contato, no formato `nome: telefone`, em ordem alfabética de nome. Para uma agenda vazia, ela devolve uma lista vazia.
-
-Exemplo: `listar({"Bruno": "21 99876-0002", "Ana": "11 91234-0001"})` devolve:
-
-```
-["Ana: 11 91234-0001", "Bruno: 21 99876-0002"]
-```
-
-A função não mostra nada. Quem vai mostrar as linhas é o menu, na última etapa.
-
-:::inicial
-```python
-def listar(agenda):
-    """Devolve uma lista de textos "nome: telefone", em ordem alfabética."""
-    pass
-```
-:::dica
-`sorted(agenda)` devolve as chaves do dicionário, ou seja, os nomes, em ordem alfabética. Percorra com `for nome in sorted(agenda):`.
-:::dica
-Comece com `linhas = []`. Dentro do laço, monte o texto com f-string e guarde: `linhas.append(f"{nome}: {agenda[nome]}")`. No fim, fora do laço, `return linhas`.
-:::solucao
-```python
-def listar(agenda):
-    """Devolve uma lista de textos "nome: telefone", em ordem alfabética."""
-    linhas = []
-    for nome in sorted(agenda):
-        linhas.append(f"{nome}: {agenda[nome]}")
-    return linhas
-```
-É o padrão de montar uma lista dentro da função: começa vazia, cresce com `append()` e é devolvida depois do laço. O `sorted()` cuida da ordem sem alterar o dicionário. Com a agenda vazia, o laço não dá nenhuma volta e a função devolve `[]`, que é o que o menu precisa para avisar que não há contatos. Uma limitação para você conhecer: essa ordenação simples compara os caracteres pelo código de cada um, então nomes começados com minúscula ou com letra acentuada vão para o fim da lista. Resolver isso é uma boa melhoria para depois.
-:::teste Dois contatos fora de ordem
+:::teste Listar dois contatos fora de ordem
 ```chamada
 listar({"Bruno": "21 99876-0002", "Ana": "11 91234-0001"})
 ```
 ```esperado
 ["Ana: 11 91234-0001", "Bruno: 21 99876-0002"]
 ```
-:::teste Agenda vazia
-```chamada
-listar({})
-```
-```esperado
-[]
-```
-:::teste Quatro contatos
+:::teste Listar quatro contatos
 ```chamada
 listar({"Vera": "4", "Caio": "1", "Marta": "3", "Davi": "2"})
 ```
 ```esperado
 ["Caio: 1", "Davi: 2", "Marta: 3", "Vera: 4"]
 ```
+:::teste Agenda vazia nas três funções
+```chamada
+[procurar({}, "Ana"), remover({}, "Ana"), listar({})]
+```
+```esperado
+[None, False, []]
+```
 :::fim
 
-:::exercicio etapa-4-salvar-e-carregar
-titulo: "Etapa 4: salvar e carregar"
+:::exercicio etapa-3-salvar-e-carregar
+titulo: "Etapa 3: salvar e carregar"
 
 Agora a agenda ganha memória. Crie duas funções:
 
@@ -485,10 +456,10 @@ Carla;31 95555-0008
 ```
 :::fim
 
-:::exercicio etapa-5-menu
-titulo: "Etapa 5: o menu"
+:::exercicio etapa-4-menu
+titulo: "Etapa 4: o menu"
 
-Hora de montar a agenda. O código inicial tem as cinco funções prontas, a função que mostra o menu e um laço que só sabe sair. Complete o laço:
+Hora de montar a agenda. O código inicial tem as seis funções prontas, a função que mostra o menu e um laço que só sabe sair. Complete o laço:
 
 | Opção | O que o programa faz | O que mostra |
 |---|---|---|
