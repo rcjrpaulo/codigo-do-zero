@@ -28,7 +28,7 @@ Decisões tomadas, fontes consultadas e o que ainda está pendente ou incerto. �
 - **Autoria**: o conteúdo é assinado por "Equipe Código do Zero". A página Sobre diz que o material foi elaborado
   com apoio de inteligência artificial e testado automaticamente.
 - **e2e fora do CI**: o `npm run e2e` precisa de um Chrome e não foi testado no ambiente do GitHub Actions. O
-  workflow roda `validar`, `test`, `build` e `check`; o e2e roda na máquina de quem mantém o site.
+  workflow roda lint, `validar`, testes com cobertura, `build` e `check`; o e2e roda na máquina de quem mantém o site.
 
 ## Segurança
 
@@ -64,13 +64,12 @@ Decisões tomadas, fontes consultadas e o que ainda está pendente ou incerto. �
 - **Tudo o que vem do `localStorage`, de arquivo importado ou do mapa do curso é validado** antes do uso: ids
   por expressão regular, datas reais, limites de tamanho e de quantidade, objetos sempre recriados (nunca
   reaproveitados), `__proto__`/`constructor`/`prototype` recusados. Nenhum parâmetro de URL é lido.
-- **Cadeia de dependências**: 1 dependência de produção (`pyodide`) e 3 de desenvolvimento (`puppeteer-core`, `c8` e `jsdom`),
+- **Cadeia de dependências**: 1 dependência de produção (`pyodide`) e as de desenvolvimento (testes, lint e hooks),
   versões exatas, `package-lock.json` no repositório, `npm ci` e `npm audit --audit-level=high` no CI,
   Dependabot semanal para npm e GitHub Actions. Nenhum script de terceiros em tempo de execução.
-- **GitHub Actions**: `permissions: contents: read` por padrão; `pages: write` e `id-token: write` só no job de
+- **GitHub Actions**: nenhuma permissão por padrão e `contents: read` só onde precisa; `pages: write` e `id-token: write` só no job de
   publicação; sem `pull_request_target`, sem segredos, sem texto de fora interpolado em `run:`. As ações oficiais
-  estão fixadas por versão maior (`@v4`, `@v5`, `@v3`), não por hash de commit: o Dependabot mantém atualizado.
-  Quem quiser rigor maior pode trocar por hash.
+  estão fixadas pelo hash do commit, com a versão em comentário, e o Dependabot mantém atualizado.
 - **`/.well-known/security.txt`** é gerado quando `emailContato` está preenchido.
 
 ## Origem compartilhada no github.io

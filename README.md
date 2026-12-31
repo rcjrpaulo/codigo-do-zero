@@ -1,5 +1,7 @@
 # Código do Zero
 
+[![Publicar no GitHub Pages](https://github.com/rcjrpaulo/codigo-do-zero/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/rcjrpaulo/codigo-do-zero/actions/workflows/deploy.yml)
+
 **Acesse o site: [rcjrpaulo.github.io/codigo-do-zero](https://rcjrpaulo.github.io/codigo-do-zero/)**
 
 Curso gratuito e interativo de Python em português. O aluno lê uma explicação curta, escreve código e roda
@@ -7,6 +9,17 @@ Curso gratuito e interativo de Python em português. O aluno lê uma explicaçã
 Sem cadastro, sem instalar nada, com o progresso guardado no próprio aparelho.
 
 O primeiro curso se chama **Python do Zero**. O site é 100% estático: `npm run build` gera a pasta `dist/`.
+
+## Destaques técnicos
+
+- **Python de verdade no navegador**: CPython em WebAssembly (Pyodide) dentro de um Web Worker, com botão de parar e tempo limite. Laço infinito não trava a aba.
+- **Conteúdo testado como código**: `npm run validar` roda a solução de cada exercício contra os testes dele e confirma que o código inicial não passa.
+- **Saída real nas páginas**: o build executa cada exemplo e grava o resultado no HTML, que aparece mesmo sem JavaScript.
+- **Erros explicados em português**: a mensagem do Python vem com a explicação, a linha e o que tentar.
+- **Privacidade verificada por teste**: o progresso fica no aparelho, e o teste no Chrome falha se alguma requisição sair do site.
+- **Segurança**: Content-Security-Policy sem script nem estilo embutido, código do aluno sem rede nem armazenamento, arquivo importado validado, Actions presas ao commit.
+
+**Stack:** JavaScript (módulos ES), Python com Pyodide, Node 22, `node:test`, c8, jsdom, puppeteer-core, ESLint, Prettier, GitHub Actions e GitHub Pages.
 
 ## Exemplos
 
@@ -33,7 +46,7 @@ Toque em um print para abrir a página no site.
 Requisitos: Node 22 ou mais novo. Para o `npm run e2e`, Google Chrome instalado.
 
 ```bash
-npm ci               # instala o Pyodide (dependência) e as ferramentas de teste (c8, jsdom e puppeteer-core)
+npm ci               # instala o Pyodide (dependência) e as ferramentas de desenvolvimento (testes, cobertura, lint e e2e)
 npm run validar      # roda todas as soluções e exemplos no Pyodide e confere os testes
 npm test             # testes unitários (node --test)
 npm run coverage     # os mesmos testes, com cobertura: falha abaixo de 99% (linhas, statements, funções e branches)
@@ -51,11 +64,20 @@ também faz um segundo build em `dist-e2e/` com AdSense e GA4 de mentira, só pa
 antes do aceite. `E2E_RAPIDO=1` pula o teste do tempo limite de 15 s e visita só uma amostra das páginas.
 `node scripts/foto.mjs <caminho> <arquivo.png> <largura> <altura>` tira uma captura de tela de uma página servida.
 
+## Desenvolvimento
+
+```bash
+npm run lint          # ESLint (lint:fix corrige o que der)
+npm run format        # Prettier (format:check só confere)
+```
+
+O `npm ci` liga os hooks do Husky: mensagem em Conventional Commits, lint dos arquivos alterados no commit e lint com cobertura no push. As regras do projeto, para pessoas e para agentes de IA, estão no [AGENTS.md](AGENTS.md); as camadas e as decisões, em [docs/agents/architecture.md](docs/agents/architecture.md).
+
 ## Como publicar
 
 1. Crie o repositório `codigo-do-zero` no GitHub e faça o push da `main`.
 2. No repositório: Settings → Pages → Source: **GitHub Actions**.
-3. O workflow `.github/workflows/deploy.yml` valida o conteúdo, roda os testes, faz o build, confere os links e
+3. O workflow `.github/workflows/deploy.yml` confere lint e formatação, valida o conteúdo, roda os testes, faz o build, confere os links e
    publica. Ele roda a cada push na `main` e também pode ser disparado à mão (`workflow_dispatch`).
 
 ## Configuração (`site.config.json`)
