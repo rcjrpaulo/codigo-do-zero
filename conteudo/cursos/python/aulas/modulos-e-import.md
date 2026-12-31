@@ -147,7 +147,7 @@ inicio_das_aulas = date(2027, 2, 8)
 feriado = date(2027, 4, 21)
 
 diferenca = feriado - inicio_das_aulas
-print(f"Faltam {diferenca.days} dias entre uma data e outra.")
+print(f"Do início das aulas até o feriado são {diferenca.days} dias.")
 ```
 
 Fazer essa conta na mão, lembrando quais meses têm 30 ou 31 dias, daria trabalho. O módulo já sabe até dos anos bissextos.

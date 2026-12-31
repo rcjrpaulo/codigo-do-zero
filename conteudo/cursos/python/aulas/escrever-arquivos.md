@@ -373,6 +373,8 @@ REUNIÃO AMANHÃ ÀS 9H
 NÃO SE ATRASE
 ```
 
+Como na aula passada, o botão **Rodar** não tem o arquivo `recado.txt` e mostra `FileNotFoundError`. Use o **Verificar**, que cria o arquivo de cada teste.
+
 :::inicial
 ```python
 with open("recado.txt", encoding="utf-8") as arquivo:

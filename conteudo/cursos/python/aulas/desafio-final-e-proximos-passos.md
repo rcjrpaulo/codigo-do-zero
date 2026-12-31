@@ -479,6 +479,8 @@ feijão;8.50
 TOTAL;146.95
 ```
 
+Lembre: o botão **Rodar** executa em uma pasta vazia, sem o `vendas.txt`. Lá, o seu programa deve cair no aviso de arquivo não encontrado. Para conferir o resumo, use o **Verificar**.
+
 :::inicial
 ```python
 totais = {}

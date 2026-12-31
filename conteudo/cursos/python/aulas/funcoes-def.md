@@ -182,17 +182,23 @@ mostrar_linha()
 
 ### Recuar o programa principal sem querer
 
-Tudo o que fica recuado embaixo do `def` é corpo da função. Se a chamada ficar recuada, ela vira parte da função e nunca roda:
+Tudo o que fica recuado embaixo do `def` é corpo da função. Se o programa principal ficar recuado, ele vira parte da última função e não roda:
 
 ```python
 def mostrar_linha():
     print("--------------------")
+
+def mostrar_rodape():
+    print("Volte sempre!")
+
+    mostrar_linha()
+    print("Padaria Pão Quente")
     mostrar_linha()
 
-print("A linha não apareceu.")
+print("O nome da padaria não apareceu.")
 ```
 
-A chamada precisa voltar para a margem.
+As três linhas recuadas foram parar dentro de `mostrar_rodape`, que ninguém chamou. O programa principal precisa voltar para a margem.
 
 ## Resumo
 
