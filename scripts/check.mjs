@@ -50,8 +50,14 @@ let externos = 0;
 const titulos = new Map();
 const descricoes = new Map();
 
-for (const [pagina, h] of html) {
-  // ----- metadados -----
+function conferirCanonica(pagina, h) {
+  if (/<meta name="robots" content="noindex">/.test(h)) return;
+  const canonica = /<link rel="canonical" href="([^"]+)">/.exec(h)?.[1];
+  const esperada = `${config.baseUrl}/${pagina.replace(/index\.html$/, '')}`;
+  if (canonica !== esperada) erro(pagina, `canonical "${canonica}" diferente de "${esperada}"`);
+}
+
+function conferirMetadados(pagina, h) {
   if (!/^<!doctype html>\s*<html lang="pt-BR"/i.test(h)) erro(pagina, 'falta <!doctype html><html lang="pt-BR">');
   const titulo = /<title>([^<]+)<\/title>/.exec(h)?.[1];
   const descricao = /<meta name="description" content="([^"]+)">/.exec(h)?.[1];
@@ -62,47 +68,42 @@ for (const [pagina, h] of html) {
     erro(pagina, `descrição repetida (também em ${descricoes.get(descricao)})`);
   titulos.set(titulo, pagina);
   descricoes.set(descricao, pagina);
-  const noindex = /<meta name="robots" content="noindex">/.test(h);
-  const canonica = /<link rel="canonical" href="([^"]+)">/.exec(h)?.[1];
-  if (!noindex) {
-    const esperada = `${config.baseUrl}/${pagina.replace(/index\.html$/, '')}`;
-    if (canonica !== esperada) erro(pagina, `canonical "${canonica}" diferente de "${esperada}"`);
-  }
+  conferirCanonica(pagina, h);
   for (const meta of ['og:title', 'og:description', 'og:image', 'og:url', 'twitter:card']) {
     if (!new RegExp(`<meta (?:property|name)="${meta}" content="[^"]+">`).test(h)) erro(pagina, `falta ${meta}`);
   }
   if (!/<meta name="viewport"/.test(h)) erro(pagina, 'falta viewport');
   if ((h.match(/<h1[\s>]/g) || []).length !== 1) erro(pagina, 'precisa ter exatamente um <h1>');
   if (!/<meta name="referrer" content="strict-origin-when-cross-origin">/.test(h)) erro(pagina, 'falta meta referrer');
+}
 
-  // ----- CSP -----
+function conferirCsp(pagina, h) {
   const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(h)?.[1];
-  if (!csp) erro(pagina, 'sem Content-Security-Policy');
-  else {
-    const c = decodificar(csp);
-    const diretiva = nome =>
-      c
-        .split(';')
-        .map(d => d.trim())
-        .find(d => d.startsWith(`${nome} `)) || '';
-    for (const exigida of ["default-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'"])
-      if (!c.includes(exigida)) erro(pagina, `CSP sem ${exigida}`);
-    const script = diretiva('script-src');
-    if (/'unsafe-inline'|'unsafe-eval'|\sdata:|\sblob:|\*(\s|$)/.test(script.replace("'wasm-unsafe-eval'", '')))
-      erro(pagina, `script-src permissivo demais: ${script}`);
-    const usaPython = /data-lab="/.test(h);
-    if (script.includes("'wasm-unsafe-eval'") !== usaPython)
-      erro(
-        pagina,
-        `'wasm-unsafe-eval' ${usaPython ? 'faltando em página com Python' : 'presente em página sem Python'}`
-      );
-    if (!config.temConsentimento && /https?:/.test(c))
-      erro(pagina, 'CSP libera domínio externo sem AdSense/GA4 configurado');
-    if (!config.temAnuncios && diretiva('style-src').includes("'unsafe-inline'"))
-      erro(pagina, "style-src com 'unsafe-inline'");
+  if (!csp) {
+    erro(pagina, 'sem Content-Security-Policy');
+    return;
   }
+  const c = decodificar(csp);
+  const diretiva = nome =>
+    c
+      .split(';')
+      .map(d => d.trim())
+      .find(d => d.startsWith(`${nome} `)) || '';
+  for (const exigida of ["default-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'"])
+    if (!c.includes(exigida)) erro(pagina, `CSP sem ${exigida}`);
+  const script = diretiva('script-src');
+  if (/'unsafe-inline'|'unsafe-eval'|\sdata:|\sblob:|\*(\s|$)/.test(script.replace("'wasm-unsafe-eval'", '')))
+    erro(pagina, `script-src permissivo demais: ${script}`);
+  const usaPython = /data-lab="/.test(h);
+  if (script.includes("'wasm-unsafe-eval'") !== usaPython)
+    erro(pagina, `'wasm-unsafe-eval' ${usaPython ? 'faltando em página com Python' : 'presente em página sem Python'}`);
+  if (!config.temConsentimento && /https?:/.test(c))
+    erro(pagina, 'CSP libera domínio externo sem AdSense/GA4 configurado');
+  if (!config.temAnuncios && diretiva('style-src').includes("'unsafe-inline'"))
+    erro(pagina, "style-src com 'unsafe-inline'");
+}
 
-  // ----- segurança do HTML -----
+function conferirSeguranca(pagina, h) {
   for (const m of h.matchAll(/<script\b([^>]*)>/g)) {
     const attrs = m[1];
     if (/\ssrc=/.test(attrs)) continue;
@@ -119,44 +120,49 @@ for (const [pagina, h] of html) {
       erro(pagina, 'JSON-LD inválido');
     }
   }
+}
 
-  // ----- links e recursos -----
-  for (const m of h.matchAll(/<(a|link|script|img|source|iframe|form)\b([^>]*)>/g)) {
-    const tag = m[1];
-    const attrs = m[2];
+function conferirEnderecoExterno(pagina, tag, attrs, url) {
+  if (tag !== 'a') {
+    if (!(tag === 'link' && /rel="canonical"/.test(attrs))) erro(pagina, `recurso externo em <${tag}>: ${url}`);
+    return;
+  }
+  externos += 1;
+  if (!/rel="[^"]*noopener[^"]*noreferrer[^"]*"/.test(attrs))
+    erro(pagina, `link externo sem rel="noopener noreferrer": ${url}`);
+  if (!url.startsWith('https://')) erro(pagina, `link externo sem https: ${url}`);
+}
+
+function conferirEnderecoInterno(pagina, url) {
+  if (!url.startsWith(`${base}/`)) {
+    erro(pagina, `link interno fora do basePath: ${url}`);
+    return;
+  }
+  links += 1;
+  const [semHash, hash] = url.split('#');
+  const destino = arquivoDe(semHash.split('?')[0]);
+  if (!destino) erro(pagina, `link quebrado: ${url}`);
+  else if (hash && destino.endsWith('.html') && !ids.get(destino)?.has(hash))
+    erro(pagina, `âncora inexistente em ${destino}: #${hash}`);
+}
+
+function conferirEnderecos(pagina, h) {
+  for (const [, tag, attrs] of h.matchAll(/<(a|link|script|img|source|iframe|form)\b([^>]*)>/g)) {
     const alvo = /\s(?:href|src|action)="([^"]*)"/.exec(attrs)?.[1];
     if (alvo === undefined) continue;
     const url = decodificar(alvo);
     if (url.startsWith('mailto:')) continue;
-    if (/^https?:\/\//.test(url)) {
-      if (tag !== 'a' && !(tag === 'link' && /rel="canonical"/.test(attrs)))
-        erro(pagina, `recurso externo em <${tag}>: ${url}`);
-      if (tag === 'a') {
-        externos += 1;
-        if (!/rel="[^"]*noopener[^"]*noreferrer[^"]*"/.test(attrs))
-          erro(pagina, `link externo sem rel="noopener noreferrer": ${url}`);
-        if (!url.startsWith('https://')) erro(pagina, `link externo sem https: ${url}`);
-      }
-      continue;
-    }
-    if (url.startsWith('#')) {
-      if (url.length > 1 && !ids.get(pagina).has(url.slice(1))) erro(pagina, `âncora sem destino: ${url}`);
-      continue;
-    }
-    if (!url.startsWith(`${base}/`)) {
-      erro(pagina, `link interno fora do basePath: ${url}`);
-      continue;
-    }
-    links += 1;
-    const [semHash, hash] = url.split('#');
-    const destino = arquivoDe(semHash.split('?')[0]);
-    if (!destino) {
-      erro(pagina, `link quebrado: ${url}`);
-      continue;
-    }
-    if (hash && destino.endsWith('.html') && !ids.get(destino)?.has(hash))
-      erro(pagina, `âncora inexistente em ${destino}: #${hash}`);
+    if (/^https?:\/\//.test(url)) conferirEnderecoExterno(pagina, tag, attrs, url);
+    else if (!url.startsWith('#')) conferirEnderecoInterno(pagina, url);
+    else if (url.length > 1 && !ids.get(pagina).has(url.slice(1))) erro(pagina, `âncora sem destino: ${url}`);
   }
+}
+
+for (const [pagina, h] of html) {
+  conferirMetadados(pagina, h);
+  conferirCsp(pagina, h);
+  conferirSeguranca(pagina, h);
+  conferirEnderecos(pagina, h);
 }
 
 // ----- arquivos obrigatórios -----
