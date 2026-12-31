@@ -14,13 +14,18 @@ export function criarPython() {
     worker = new Worker(new URL('./python-worker.mjs', import.meta.url));
     pronto = new Promise((resolve, reject) => {
       worker.once('error', reject);
-      worker.on('message', (msg) => {
-        if (msg.tipo === 'pronto') { versao = msg.versao; resolve(); return; }
+      worker.on('message', msg => {
+        if (msg.tipo === 'pronto') {
+          versao = msg.versao;
+          resolve();
+          return;
+        }
         const p = pendentes.get(msg.id);
         if (!p) return;
         pendentes.delete(msg.id);
         clearTimeout(p.timer);
-        if (msg.falha) p.reject(new Error(msg.falha)); else p.resolve(msg.resultado);
+        if (msg.falha) p.reject(new Error(msg.falha));
+        else p.resolve(msg.resultado);
       });
     });
     return pronto;
@@ -34,7 +39,9 @@ export function criarPython() {
   }
 
   return {
-    get versao() { return versao; },
+    get versao() {
+      return versao;
+    },
     /** @returns resultado do harness, ou {tempoEsgotado:true} */
     async executar(pedido, { tempoMs = 10000 } = {}) {
       if (!worker) iniciar();

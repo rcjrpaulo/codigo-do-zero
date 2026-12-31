@@ -12,7 +12,17 @@ const LIVRE = site.pagina('interpretador-python-online');
 const EXTRA = site.pagina('exercicios-de-python-resolvidos/facil-extra');
 const CSP_TEXTO = '<img src=x onerror=alert(1)>';
 
-const saida = (texto, extra = {}) => ({ saida: texto, eventos: [], erro: null, chamada: null, arquivos: {}, saida_cortada: false, entradas_usadas: 0, entradas_total: 0, ...extra });
+const saida = (texto, extra = {}) => ({
+  saida: texto,
+  eventos: [],
+  erro: null,
+  chamada: null,
+  arquivos: {},
+  saida_cortada: false,
+  entradas_usadas: 0,
+  entradas_total: 0,
+  ...extra,
+});
 
 /** Worker que responde na hora: `rodar(pedido)` devolve {eventos, resultado}; `teste(pedido)` devolve o resultado. */
 function pythonFalso({ rodar = () => ({}), teste } = {}) {
@@ -25,7 +35,10 @@ function pythonFalso({ rodar = () => ({}), teste } = {}) {
       w.falar({ tipo: 'eventos', id: msg.id, eventos });
       w.falar({ tipo: 'fim', id: msg.id, resultado });
     } else {
-      msg.pedidos.forEach((p, i) => { w.falar({ tipo: 'inicio', id: msg.id }); w.falar({ tipo: 'teste', id: msg.id, indice: i, resultado: teste(p, i) }); });
+      msg.pedidos.forEach((p, i) => {
+        w.falar({ tipo: 'inicio', id: msg.id });
+        w.falar({ tipo: 'teste', id: msg.id, indice: i, resultado: teste(p, i) });
+      });
       w.falar({ tipo: 'fim', id: msg.id });
     }
   };
@@ -37,9 +50,15 @@ async function abrir(html, op) {
   m.iniciar();
   pg.labs = pg.$$('[data-lab]');
   pg.no = (lab, s) => lab.querySelector(s);
-  pg.rodar = async (lab) => { pg.clicar(lab.querySelector('.botao-rodar')); await respirar(); };
-  pg.verificar = async (lab) => { pg.clicar(lab.querySelector('.botao-verificar')); await respirar(); };
-  pg.painel = (lab) => lab.querySelector('.lab-saida:not([data-estatica])');
+  pg.rodar = async lab => {
+    pg.clicar(lab.querySelector('.botao-rodar'));
+    await respirar();
+  };
+  pg.verificar = async lab => {
+    pg.clicar(lab.querySelector('.botao-verificar'));
+    await respirar();
+  };
+  pg.painel = lab => lab.querySelector('.lab-saida:not([data-estatica])');
   return pg;
 }
 
@@ -50,7 +69,20 @@ test('exemplo: Rodar troca a saída pronta pela saída ao vivo, sempre como text
   const lab = pg.labs[0];
   assert.ok(lab.classList.contains('lab-pronto'));
   assert.ok(lab.querySelector('[data-estatica]'));
-  WorkerFalso.zerar(pythonFalso({ rodar: () => ({ eventos: [['saida', CSP_TEXTO], ['saida', '!'], ['pergunta', 'Nome: '], ['entrada', 'Ana\n'], ['aviso', 'cuidado']], resultado: saida('x') }) }));
+  WorkerFalso.zerar(
+    pythonFalso({
+      rodar: () => ({
+        eventos: [
+          ['saida', CSP_TEXTO],
+          ['saida', '!'],
+          ['pergunta', 'Nome: '],
+          ['entrada', 'Ana\n'],
+          ['aviso', 'cuidado'],
+        ],
+        resultado: saida('x'),
+      }),
+    })
+  );
   await pg.rodar(lab);
   assert.equal(lab.querySelector('[data-estatica]'), null);
   const pre = pg.painel(lab).querySelector('pre.saida');
@@ -59,7 +91,10 @@ test('exemplo: Rodar troca a saída pronta pela saída ao vivo, sempre como text
   assert.equal(pre.querySelector('.digitado').textContent, 'Ana\n');
   assert.equal(pre.querySelector('.aviso-saida').textContent, 'cuidado');
   assert.equal(WorkerFalso.atual.pedidos[0].pedido.codigo, 'print("Olá")');
-  assert.match(WorkerFalso.atual.pedidos[0].config.pyodide, /^https:\/\/rcjrpaulo\.github\.io\/codigo-do-zero\/assets\/pyodide-/);
+  assert.match(
+    WorkerFalso.atual.pedidos[0].config.pyodide,
+    /^https:\/\/rcjrpaulo\.github\.io\/codigo-do-zero\/assets\/pyodide-/
+  );
   assert.match(WorkerFalso.atual.pedidos[0].config.harness, /\/codigo-do-zero\/assets\/v-[0-9a-f]+\/py\/harness\.py$/);
   assert.equal(lab.querySelector('.botao-rodar').disabled, false);
 });
@@ -72,7 +107,7 @@ test('exemplo: programa mudo, erro explicado com link e linha marcada no editor'
   assert.match(pg.painel(lab).textContent, /não mostrou nada na tela/);
   assert.equal(pg.painel(lab).querySelector('pre.saida').hidden, true);
 
-  const erro = (e) => WorkerFalso.zerar(pythonFalso({ rodar: () => ({ resultado: saida('', { erro: e }) }) }));
+  const erro = e => WorkerFalso.zerar(pythonFalso({ rodar: () => ({ resultado: saida('', { erro: e }) }) }));
   erro({ tipo: 'NameError', mensagem: "name 'nome' is not defined", linha: 2, texto: `Traceback ${CSP_TEXTO}` });
   WorkerFalso.todos.push(WorkerFalso.atual);
   pg.clicar(lab.querySelector('.botao-leve')); // Editar
@@ -82,7 +117,10 @@ test('exemplo: programa mudo, erro explicado com link e linha marcada no editor'
   const painel = pg.painel(lab);
   assert.equal(painel.querySelector('.saida-erro').textContent, `Traceback ${CSP_TEXTO}`);
   assert.equal(painel.querySelector('.erro-linha').textContent, 'linha 2');
-  assert.equal(painel.querySelector('.erro-explicado a').getAttribute('href'), '/codigo-do-zero/erros-do-python/nameerror/');
+  assert.equal(
+    painel.querySelector('.erro-explicado a').getAttribute('href'),
+    '/codigo-do-zero/erros-do-python/nameerror/'
+  );
   assert.equal(lab.querySelector('.editor-marca').hidden, false);
   assert.equal(lab.querySelector('.editor-marca').style.top, '24px');
 
@@ -95,7 +133,11 @@ test('exemplo: programa mudo, erro explicado com link e linha marcada no editor'
 
   erro({ tipo: 'AssertionError', mensagem: '', linha: null, texto: 'x' });
   await pg.rodar(lab);
-  assert.match(pg.painel(lab).querySelector('.erro-titulo').textContent, /assert\) falhou/, 'assert sem mensagem também é explicado');
+  assert.match(
+    pg.painel(lab).querySelector('.erro-titulo').textContent,
+    /assert\) falhou/,
+    'assert sem mensagem também é explicado'
+  );
   assert.equal(pg.painel(lab).querySelector('.erro-explicado ul'), null);
 });
 
@@ -103,7 +145,14 @@ test('exemplo com entradas: usa as linhas do campo; Editar, digitar e Restaurar'
   const pg = await abrir(AULA);
   const lab = pg.labs[2];
   const pedidos = [];
-  WorkerFalso.zerar(pythonFalso({ rodar: (p) => { pedidos.push(p); return { resultado: saida('', { entradas_total: 2 }) }; } }));
+  WorkerFalso.zerar(
+    pythonFalso({
+      rodar: p => {
+        pedidos.push(p);
+        return { resultado: saida('', { entradas_total: 2 }) };
+      },
+    })
+  );
   assert.equal(lab.querySelector('.lab-entradas').hidden, false);
   await pg.rodar(lab);
   assert.deepEqual(pedidos[0].entradas, ['Ana', '20']);
@@ -131,7 +180,10 @@ test('Parar interrompe o laço infinito e o próximo Rodar usa um worker novo', 
   const pg = await abrir(AULA);
   const [lab, outro] = pg.labs;
   pg.clicar(lab.querySelector('.botao-rodar'));
-  assert.match(lab.querySelector('.lab-estado').textContent, /Preparando o Python… Na primeira vez o navegador baixa cerca de 7 MB/);
+  assert.match(
+    lab.querySelector('.lab-estado').textContent,
+    /Preparando o Python… Na primeira vez o navegador baixa cerca de 7 MB/
+  );
   assert.equal(lab.querySelector('.botao-parar').hidden, false);
   WorkerFalso.atual.falar({ tipo: 'pronto' });
   assert.equal(lab.querySelector('.lab-estado').textContent, 'Rodando…');
@@ -148,7 +200,7 @@ test('Parar interrompe o laço infinito e o próximo Rodar usa um worker novo', 
   await respirar();
 });
 
-test('tempo limite: 15 s de programa viram aviso; falha ao carregar o Python também é explicada', async (t) => {
+test('tempo limite: 15 s de programa viram aviso; falha ao carregar o Python também é explicada', async t => {
   const pg = await abrir(AULA);
   const lab = pg.labs[0];
   t.mock.timers.enable({ apis: ['setTimeout'] });
@@ -170,7 +222,18 @@ test('tempo limite: 15 s de programa viram aviso; falha ao carregar o Python tam
 test('saída demais: a tela para de crescer e o aviso aparece', async () => {
   const pg = await abrir(AULA);
   const lab = pg.labs[0];
-  WorkerFalso.zerar(pythonFalso({ rodar: () => ({ eventos: [['saida', 'a'.repeat(59000)], ['saida', 'b'.repeat(5000)], ['saida', 'c']], resultado: saida('', { saida_cortada: true }) }) }));
+  WorkerFalso.zerar(
+    pythonFalso({
+      rodar: () => ({
+        eventos: [
+          ['saida', 'a'.repeat(59000)],
+          ['saida', 'b'.repeat(5000)],
+          ['saida', 'c'],
+        ],
+        resultado: saida('', { saida_cortada: true }),
+      }),
+    })
+  );
   await pg.rodar(lab);
   assert.equal(pg.painel(lab).querySelector('pre.saida').textContent.length, 59000);
   assert.match(pg.painel(lab).textContent, /mostrou texto demais/);
@@ -218,7 +281,7 @@ test('exercício: errar mostra detalhes do primeiro teste e libera a solução; 
   solucao.open = true;
   await respirar(5);
   assert.equal(solucao.open, false);
-  WorkerFalso.zerar(pythonFalso({ teste: (p) => saida(p.entradas[0] === '4' ? '' : '9\n') }));
+  WorkerFalso.zerar(pythonFalso({ teste: p => saida(p.entradas[0] === '4' ? '' : '9\n') }));
   assert.match(secao.querySelector('.solucao-aviso').textContent, /Tente pelo menos uma vez/);
 
   await pg.verificar(lab);
@@ -226,7 +289,10 @@ test('exercício: errar mostra detalhes do primeiro teste e libera a solução; 
   assert.equal(pg.document.activeElement, lab.querySelector('.resumo-testes'));
   const itens = [...lab.querySelectorAll('.lista-testes > li')];
   assert.match(itens[0].textContent, /Não passou Quatro.*Entradas usadas4Esperado8Seu programa mostrou\(nada\)/s);
-  assert.deepEqual(itens.map((i) => i.querySelector('details').open), [true, false]);
+  assert.deepEqual(
+    itens.map(i => i.querySelector('details').open),
+    [true, false]
+  );
   assert.match(lab.querySelector('.lab-resultado').textContent, /Abra a Dica 1/);
   assert.equal(solucao.classList.contains('travada'), false);
   assert.deepEqual(pg.guardado('cdz:progresso').exercicios['erros-sao-normais.dobro'], { ok: false, t: 1, em: null });
@@ -238,9 +304,12 @@ test('exercício: errar mostra detalhes do primeiro teste e libera a solução; 
   await respirar(5);
   assert.equal(solucao.open, true);
   await pg.verificar(lab);
-  assert.ok(!/Abra a Dica 1/.test(lab.querySelector('.lab-resultado').textContent), 'não manda abrir a dica que já está aberta');
+  assert.ok(
+    !/Abra a Dica 1/.test(lab.querySelector('.lab-resultado').textContent),
+    'não manda abrir a dica que já está aberta'
+  );
 
-  WorkerFalso.responder = pythonFalso({ teste: (p) => saida(`${Number(p.entradas[0]) * 2}\n`) });
+  WorkerFalso.responder = pythonFalso({ teste: p => saida(`${Number(p.entradas[0]) * 2}\n`) });
   await pg.verificar(lab);
   assert.match(lab.querySelector('.resumo-ok').textContent, /passou nos 2 testes/);
   assert.equal(secao.querySelectorAll('.selo-feito').length, 1);
@@ -254,11 +323,17 @@ test('exercício de função: erro na chamada, retorno errado e, ao acertar, lin
   const pg = await abrir(AULA);
   const secao = pg.$('[data-exercicio="erros-sao-normais.funcao"]');
   const lab = secao.querySelector('[data-lab]');
-  const responder = (r) => { WorkerFalso.responder = pythonFalso({ teste: () => r }); };
+  const responder = r => {
+    WorkerFalso.responder = pythonFalso({ teste: () => r });
+  };
   const area = lab.querySelector('.editor-texto');
   Object.defineProperty(area, 'clientHeight', { value: 200 });
 
-  responder(saida('', { erro: { tipo: 'NameError', mensagem: "name 'dobro' is not defined", linha: 1, texto: '', fase: 'chamada' } }));
+  responder(
+    saida('', {
+      erro: { tipo: 'NameError', mensagem: "name 'dobro' is not defined", linha: 1, texto: '', fase: 'chamada' },
+    })
+  );
   await pg.verificar(lab);
   assert.match(lab.querySelector('.teste-mensagem').textContent, /procurou por "dobro"/);
   assert.match(lab.querySelector('.resumo-testes').textContent, /passou em 0 de 1 teste\./);
@@ -280,11 +355,21 @@ test('exercício de função: erro na chamada, retorno errado e, ao acertar, lin
 });
 
 test('exercício com arquivo: Rodar já entrega o arquivo do teste; o último leva à solução', async () => {
-  const pg = await abrir(SEGUNDA, { guardado: { 'cdz:progresso': JSON.stringify({ v: 1, exercicios: { 'segunda-aula.ultimo': { ok: true, t: 1, em: null } } }) } });
+  const pg = await abrir(SEGUNDA, {
+    guardado: {
+      'cdz:progresso': JSON.stringify({ v: 1, exercicios: { 'segunda-aula.ultimo': { ok: true, t: 1, em: null } } }),
+    },
+  });
   const arquivo = pg.$('[data-exercicio="segunda-aula.arquivo"] [data-lab]');
   assert.match(arquivo.querySelector('.lab-arquivos').textContent, /já tem o arquivo notas\.txt/);
   const pedidos = [];
-  WorkerFalso.responder = pythonFalso({ rodar: (p) => { pedidos.push(p); return {}; }, teste: () => saida('8\n') });
+  WorkerFalso.responder = pythonFalso({
+    rodar: p => {
+      pedidos.push(p);
+      return {};
+    },
+    teste: () => saida('8\n'),
+  });
   await pg.rodar(arquivo);
   assert.deepEqual(pedidos[0].arquivos, { 'notas.txt': '7' });
 
@@ -308,14 +393,14 @@ test('exercício extra: solução livre desde o começo', async () => {
   assert.equal(solucao.open, true);
 });
 
-test('correção interrompida, sem tempo ou sem Python não conta como tentativa indevida', async (t) => {
+test('correção interrompida, sem tempo ou sem Python não conta como tentativa indevida', async t => {
   const pg = await abrir(AULA);
   const lab = pg.$('[data-exercicio="erros-sao-normais.dobro"] [data-lab]');
   pg.clicar(lab.querySelector('.botao-verificar'));
   assert.match(lab.querySelector('.lab-estado').textContent, /Preparando o Python/);
   pg.clicar(lab.querySelector('.botao-parar'));
   await respirar();
-  const itens = [...lab.querySelectorAll('.lista-testes > li')].map((i) => i.textContent);
+  const itens = [...lab.querySelectorAll('.lista-testes > li')].map(i => i.textContent);
   assert.match(itens[0], /Você interrompeu a correção/);
   assert.match(itens[1], /^Não rodou Zero$/);
   assert.equal(pg.guardado('cdz:progresso'), null, 'parar não conta tentativa');
@@ -353,14 +438,20 @@ test('verificar com outro código rodando avisa e não corrige', async () => {
   assert.equal(executor.ocupado(), false);
 });
 
-test('dados de exercício corrompidos ou bancada sem código não derrubam as outras', async (t) => {
+test('dados de exercício corrompidos ou bancada sem código não derrubam as outras', async t => {
   const erros = t.mock.method(console, 'error', () => {});
-  const bloco = (json) => `<section data-exercicio="a.b"><div data-lab="exercicio"><pre class="codigo">x</pre></div>${json === null ? '' : `<script type="application/json" class="dados-exercicio">${json}</script>`}</section>`;
-  const pg = await abrir(`<html data-base=""><body>${[null, '{ruim', 'null', '{"id":1}', '{"id":"a.b","testes":{}}', '{"id":"a.b","testes":[]}'].map(bloco).join('')}
+  const bloco = json =>
+    `<section data-exercicio="a.b"><div data-lab="exercicio"><pre class="codigo">x</pre></div>${json === null ? '' : `<script type="application/json" class="dados-exercicio">${json}</script>`}</section>`;
+  const pg =
+    await abrir(`<html data-base=""><body>${[null, '{ruim', 'null', '{"id":1}', '{"id":"a.b","testes":{}}', '{"id":"a.b","testes":[]}'].map(bloco).join('')}
     <div data-lab="exercicio" id="solta"></div><div data-lab="exemplo" id="sem-pre"></div><div data-lab="livre" id="livre-sem-pre"></div><div data-lab="outra"></div>
     <section data-exercicio="a.c" id="quebra"><div data-lab="exercicio"></div><script class="dados-exercicio" type="application/json">{"id":"a.c","testes":[{"nome":"T"}]}</script></section>
     <section data-exercicio="a.d" id="certo"><div data-lab="exercicio"><pre class="codigo">x</pre><p data-estatica>pronta</p></div><script class="dados-exercicio" type="application/json">{"id":"a.d","testes":[{"nome":"T","saida":"8","arquivos":{"a.txt":"1","b.txt":"2"}}]}</script></section></body></html>`);
-  assert.deepEqual(pg.$$('.botao-verificar').map((b) => b.closest('section').id), ['quebra', 'certo'], 'dados inválidos não viram bancada');
+  assert.deepEqual(
+    pg.$$('.botao-verificar').map(b => b.closest('section').id),
+    ['quebra', 'certo'],
+    'dados inválidos não viram bancada'
+  );
   assert.equal(erros.mock.callCount(), 1);
   const lab = pg.$('#certo .lab-pronto');
   assert.match(lab.querySelector('.lab-arquivos').textContent, /já tem os arquivos a\.txt, b\.txt/);
@@ -378,7 +469,9 @@ test('dados de exercício corrompidos ou bancada sem código não derrubam as ou
 });
 
 test('exercício que não pode mostrar nada: o detalhe diz "(nada)" no esperado', async () => {
-  const pg = await abrir('<html><body><section data-exercicio="a.b"><div data-lab="exercicio"><pre class="codigo"></pre></div><script class="dados-exercicio" type="application/json">{"id":"a.b","inicial":"print(1)","testes":[{"nome":"T","saida":""}]}</script></section></body></html>');
+  const pg = await abrir(
+    '<html><body><section data-exercicio="a.b"><div data-lab="exercicio"><pre class="codigo"></pre></div><script class="dados-exercicio" type="application/json">{"id":"a.b","inicial":"print(1)","testes":[{"nome":"T","saida":""}]}</script></section></body></html>'
+  );
   WorkerFalso.responder = pythonFalso({ teste: () => saida('1') });
   await pg.verificar(pg.labs[0]);
   assert.match(pg.$('.teste-detalhe').textContent, /Esperado\(nada\)Seu programa mostrou1/);
@@ -396,7 +489,7 @@ async function abrirEditor(op) {
 
 test('editor: Tab recua até o próximo múltiplo de 4, bloco inteiro e Shift+Tab desfaz', async () => {
   const mudancas = [];
-  const { pg, ed, posicionar } = await abrirEditor({ codigo: 'ab', aoMudar: (v) => mudancas.push(v) });
+  const { pg, ed, posicionar } = await abrirEditor({ codigo: 'ab', aoMudar: v => mudancas.push(v) });
   posicionar(2);
   assert.equal(pg.tecla(ed.area, 'Tab').defaultPrevented, true);
   assert.equal(ed.valor, 'ab  ');
@@ -428,7 +521,11 @@ test('editor: Enter mantém o recuo e aprofunda depois de dois-pontos; Backspace
   posicionar(5);
   pg.tecla(ed.area, 'Enter');
   assert.equal(ed.valor, 'x = 1\n');
-  for (const [texto, posicao] of [['     ', 5], ['abc', 3], ['a\n', 2]]) {
+  for (const [texto, posicao] of [
+    ['     ', 5],
+    ['abc', 3],
+    ['a\n', 2],
+  ]) {
     ed.valor = texto;
     posicionar(posicao);
     assert.equal(pg.tecla(ed.area, 'Backspace').defaultPrevented, false, JSON.stringify(texto));
@@ -452,7 +549,10 @@ test('editor: Esc e depois Tab deixam o foco sair; composição de acento não �
 test('editor: usa execCommand quando existe, para manter o Ctrl+Z', async () => {
   const { pg, ed, posicionar } = await abrirEditor({ codigo: '        ' });
   const comandos = [];
-  pg.document.execCommand = (...a) => { comandos.push(a); return true; };
+  pg.document.execCommand = (...a) => {
+    comandos.push(a);
+    return true;
+  };
   posicionar(8);
   pg.tecla(ed.area, 'Backspace');
   posicionar(0);
@@ -484,7 +584,11 @@ test('editor: a marca da linha some ao digitar, ao rolar e quando a linha está 
   ed.marcarLinha(1);
   pg.digitar(ed.area, 'z');
   assert.equal(marca.hidden, true);
-  for (const fora of [40, 0, 1.5, null]) { ed.marcarLinha(1); ed.marcarLinha(fora); assert.equal(marca.hidden, true, String(fora)); }
+  for (const fora of [40, 0, 1.5, null]) {
+    ed.marcarLinha(1);
+    ed.marcarLinha(fora);
+    assert.equal(marca.hidden, true, String(fora));
+  }
 });
 
 // ---------- executor ----------
@@ -492,7 +596,7 @@ test('executor: ignora mensagens estranhas ou de execução antiga e repassa os 
   const pg = abrirPagina('<html><body></body></html>');
   const ex = await pg.importar('executor.js');
   const estados = [];
-  const tirar = ex.aoMudarEstado((e) => estados.push(e));
+  const tirar = ex.aoMudarEstado(e => estados.push(e));
   const eventos = [];
   const promessa = ex.rodar({ codigo: 'x' }, { aoEvento: (t, s) => eventos.push([t, s]) });
   const w = WorkerFalso.atual;
@@ -526,7 +630,13 @@ test('executor: ignora mensagens estranhas ou de execução antiga e repassa os 
 });
 
 test('executor: navegador sem Web Worker de módulo devolve falha em vez de travar', async () => {
-  const pg = abrirPagina('<html><body></body></html>', { Worker: class { constructor() { throw new Error('sem suporte'); } } });
+  const pg = abrirPagina('<html><body></body></html>', {
+    Worker: class {
+      constructor() {
+        throw new Error('sem suporte');
+      }
+    },
+  });
   const ex = await pg.importar('executor.js');
   assert.equal((await ex.rodar({})).falha, true);
   const r = await ex.testar([{}, {}]);

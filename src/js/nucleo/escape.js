@@ -3,7 +3,7 @@ const MAPA = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39
 
 /** Escapa texto para uso em conteúdo HTML e em valores de atributo entre aspas. */
 export function esc(valor) {
-  return String(valor ?? '').replace(/[&<>"']/g, (c) => MAPA[c]);
+  return String(valor ?? '').replace(/[&<>"']/g, c => MAPA[c]);
 }
 
 /**

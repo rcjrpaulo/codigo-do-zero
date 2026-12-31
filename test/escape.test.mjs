@@ -20,9 +20,24 @@ test('urlSegura aceita só caminhos internos, âncoras, http(s) e mailto', () =>
 
 test('urlSegura rejeita javascript:, data:, URL sem esquema e truques com espaço ou controle', () => {
   for (const ruim of [
-    'javascript:alert(1)', 'JaVaScRiPt:alert(1)', ' javascript:alert(1)', 'java\tscript:alert(1)', 'java\nscript:alert(1)',
-    'data:text/html,<script>alert(1)</script>', 'vbscript:msgbox(1)', '//evil.example/x', '/\\evil.example', 'file:///etc/passwd',
-    'ftp://x', '', null, undefined, 42, {}, '\u0000/python/', 'python/',
+    'javascript:alert(1)',
+    'JaVaScRiPt:alert(1)',
+    ' javascript:alert(1)',
+    'java\tscript:alert(1)',
+    'java\nscript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'vbscript:msgbox(1)',
+    '//evil.example/x',
+    '/\\evil.example',
+    'file:///etc/passwd',
+    'ftp://x',
+    '',
+    null,
+    undefined,
+    42,
+    {},
+    '\u0000/python/',
+    'python/',
   ]) {
     assert.equal(urlSegura(ruim), null, `deveria rejeitar ${JSON.stringify(ruim)}`);
   }
@@ -45,15 +60,27 @@ test('realce de sintaxe escapa o código do autor e só gera spans conhecidos', 
 
 test('tokenizador reconstrói o código original sem perder caracteres', () => {
   const codigo = 'def soma(a, b):\n    """doc"""\n    return a + b  # comentário\nprint(f"{soma(1, 2.5)}")\n';
-  assert.equal(tokenizarPython(codigo).map((t) => t.v).join(''), codigo);
+  assert.equal(
+    tokenizarPython(codigo)
+      .map(t => t.v)
+      .join(''),
+    codigo
+  );
 });
 
 test('tokenizador: comentário no fim, aspas escapadas ou sem fechar, texto vazio', () => {
-  const tipos = (c) => tokenizarPython(c).map((p) => [p.t, p.v]);
+  const tipos = c => tokenizarPython(c).map(p => [p.t, p.v]);
   assert.deepEqual(tipos('# fim'), [['com', '# fim']]);
   assert.deepEqual(tipos('"a\\"b"'), [['str', '"a\\"b"']]);
-  assert.deepEqual(tipos('"aberta\nx'), [['str', '"aberta'], ['txt', '\nx']]);
+  assert.deepEqual(tipos('"aberta\nx'), [
+    ['str', '"aberta'],
+    ['txt', '\nx'],
+  ]);
   assert.deepEqual(tipos("'''sem fim\n\\"), [['str', "'''sem fim\n\\"]]);
   assert.deepEqual(tipos(''), []);
-  assert.deepEqual(tipos('def f'), [['kw', 'def'], ['txt', ' '], ['fn', 'f']]);
+  assert.deepEqual(tipos('def f'), [
+    ['kw', 'def'],
+    ['txt', ' '],
+    ['fn', 'f'],
+  ]);
 });

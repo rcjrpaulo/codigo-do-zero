@@ -3,7 +3,8 @@ import { esc } from '../../src/js/nucleo/escape.js';
 
 const LGPD = 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm';
 const ANPD = 'https://www.gov.br/anpd/pt-br';
-const externo = (href, texto) => `<a href="${esc(href)}" rel="noopener noreferrer" target="_blank">${esc(texto)}<span class="so-leitor"> (abre em nova aba)</span></a>`;
+const externo = (href, texto) =>
+  `<a href="${esc(href)}" rel="noopener noreferrer" target="_blank">${esc(texto)}<span class="so-leitor"> (abre em nova aba)</span></a>`;
 
 export function paginasFixas(site, m, dados) {
   const { config } = site;
@@ -20,22 +21,50 @@ export function paginasFixas(site, m, dados) {
 </div>`;
 
   const faqInicio = [
-    ['O curso é grátis mesmo?', 'Sim. Todas as aulas, exercícios, soluções e o certificado são gratuitos, sem período de teste e sem área paga. Se um dia o site tiver anúncios, eles serão identificados como publicidade e só serão carregados com o seu consentimento.'],
-    ['Preciso instalar o Python ou criar uma conta?', 'Não. O Python roda dentro do seu navegador e o site não tem cadastro. Seu progresso fica guardado no próprio aparelho.'],
-    ['Funciona no celular?', 'Funciona. O editor foi pensado para telas pequenas. Na primeira vez que você roda um código, o navegador baixa o Python (cerca de ' + site.tamanhoPython + ' MB); depois ele fica guardado no aparelho.'],
-    ['Nunca programei. Consigo acompanhar?', 'O curso foi escrito para quem está começando do zero. Cada aula ensina uma ideia por vez, com exemplos que você roda e exercícios corrigidos na hora, com dicas quando travar.'],
-    ['O certificado vale como diploma?', 'Não. É um certificado de conclusão de curso livre, emitido pelo próprio site, sem vínculo com o MEC e sem verificação por servidor. Ele registra que você concluiu as aulas e os exercícios, e pode ser usado como comprovante de estudo por conta própria.'],
-    ['Meu código é enviado para algum lugar?', 'Não. O código que você escreve roda só no seu navegador e não sai do seu aparelho.'],
+    [
+      'O curso é grátis mesmo?',
+      'Sim. Todas as aulas, exercícios, soluções e o certificado são gratuitos, sem período de teste e sem área paga. Se um dia o site tiver anúncios, eles serão identificados como publicidade e só serão carregados com o seu consentimento.',
+    ],
+    [
+      'Preciso instalar o Python ou criar uma conta?',
+      'Não. O Python roda dentro do seu navegador e o site não tem cadastro. Seu progresso fica guardado no próprio aparelho.',
+    ],
+    [
+      'Funciona no celular?',
+      'Funciona. O editor foi pensado para telas pequenas. Na primeira vez que você roda um código, o navegador baixa o Python (cerca de ' +
+        site.tamanhoPython +
+        ' MB); depois ele fica guardado no aparelho.',
+    ],
+    [
+      'Nunca programei. Consigo acompanhar?',
+      'O curso foi escrito para quem está começando do zero. Cada aula ensina uma ideia por vez, com exemplos que você roda e exercícios corrigidos na hora, com dicas quando travar.',
+    ],
+    [
+      'O certificado vale como diploma?',
+      'Não. É um certificado de conclusão de curso livre, emitido pelo próprio site, sem vínculo com o MEC e sem verificação por servidor. Ele registra que você concluiu as aulas e os exercícios, e pode ser usado como comprovante de estudo por conta própria.',
+    ],
+    [
+      'Meu código é enviado para algum lugar?',
+      'Não. O código que você escreve roda só no seu navegador e não sai do seu aparelho.',
+    ],
   ];
 
   const inicio = {
     caminho: '/',
     titulo: 'Curso de Python grátis para iniciantes, direto no navegador',
     tituloCompleto: `${config.nome}: curso de Python grátis para iniciantes, no navegador`,
-    descricao: 'Aprenda a programar do zero com Python. Aulas curtas em português, código rodando no navegador, exercícios corrigidos na hora. Grátis e sem cadastro.',
+    descricao:
+      'Aprenda a programar do zero com Python. Aulas curtas em português, código rodando no navegador, exercícios corrigidos na hora. Grátis e sem cadastro.',
     classe: 'pagina-inicio',
     jsonld: [
-      { '@context': 'https://schema.org', '@type': 'WebSite', name: config.nome, url: m.abs('/'), inLanguage: 'pt-BR', description: 'Curso gratuito e interativo de Python em português.' },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: config.nome,
+        url: m.abs('/'),
+        inLanguage: 'pt-BR',
+        description: 'Curso gratuito e interativo de Python em português.',
+      },
       m.faqJsonLd(faqInicio.map(([pergunta, resposta]) => ({ pergunta, resposta }))),
     ],
     corpo: () => `
@@ -100,7 +129,8 @@ ${m.faqHtml(faqInicio.map(([pergunta, resposta]) => ({ pergunta, resposta })))}
   const sobre = {
     caminho: '/sobre/',
     titulo: 'Sobre o Código do Zero',
-    descricao: 'Conheça o Código do Zero: quem faz, como o Python roda no seu navegador, como o conteúdo é produzido e testado e como o site se mantém.',
+    descricao:
+      'Conheça o Código do Zero: quem faz, como o Python roda no seu navegador, como o conteúdo é produzido e testado e como o site se mantém.',
     migalhas: [['/sobre/', 'Sobre']],
     corpo: () => `<article class="prosa texto-longo">
 <h1>Sobre o ${nome}</h1>
@@ -142,14 +172,17 @@ ${m.apoio()}
   const contatoPagina = {
     caminho: '/contato/',
     titulo: 'Contato',
-    descricao: 'Fale com a Equipe Código do Zero para avisar de um erro em uma aula, tirar uma dúvida sobre o site ou tratar de privacidade e dados pessoais.',
+    descricao:
+      'Fale com a Equipe Código do Zero para avisar de um erro em uma aula, tirar uma dúvida sobre o site ou tratar de privacidade e dados pessoais.',
     migalhas: [['/contato/', 'Contato']],
     corpo: () => `<article class="prosa texto-longo">
 <h1>Contato</h1>
-${config.emailContato
+${
+  config.emailContato
     ? `<p class="lide">Escreva para <a href="mailto:${esc(config.emailContato)}">${esc(config.emailContato)}</a>.</p>
 <p>Use esse e-mail para avisar de um erro em uma aula ou exercício, sugerir melhorias, tratar de privacidade e dados pessoais (LGPD) ou relatar um problema de segurança.</p>`
-    : '<p class="lide">O canal de contato por e-mail ainda está sendo preparado e será publicado nesta página.</p>'}
+    : '<p class="lide">O canal de contato por e-mail ainda está sendo preparado e será publicado nesta página.</p>'
+}
 <h2 id="antes">Antes de escrever</h2>
 <ul>
 <li><strong>Encontrou um erro em uma aula?</strong> Diga o nome da aula e do exercício e o que aconteceu. Se puder, copie a mensagem que apareceu.</li>
@@ -173,7 +206,8 @@ ${config.temEstatisticas ? '<li><strong>Google Analytics 4 (estatísticas).</str
   const privacidade = {
     caminho: '/privacidade/',
     titulo: 'Política de Privacidade',
-    descricao: 'Política de Privacidade do Código do Zero, em linguagem simples: o site não tem cadastro, seu código e seu progresso ficam só no seu aparelho.',
+    descricao:
+      'Política de Privacidade do Código do Zero, em linguagem simples: o site não tem cadastro, seu código e seu progresso ficam só no seu aparelho.',
     migalhas: [['/privacidade/', 'Política de Privacidade']],
     corpo: () => `<article class="prosa texto-longo">
 <h1>Política de Privacidade</h1>
@@ -245,7 +279,8 @@ ${botaoApagar}
   const termos = {
     caminho: '/termos/',
     titulo: 'Termos de Uso',
-    descricao: 'Termos de Uso do Código do Zero: o que o site oferece, o que é o certificado de curso livre, regras de uso do conteúdo e limites de responsabilidade.',
+    descricao:
+      'Termos de Uso do Código do Zero: o que o site oferece, o que é o certificado de curso livre, regras de uso do conteúdo e limites de responsabilidade.',
     migalhas: [['/termos/', 'Termos de Uso']],
     corpo: () => `<article class="prosa texto-longo">
 <h1>Termos de Uso</h1>
@@ -288,7 +323,8 @@ ${botaoApagar}
   const progresso = {
     caminho: '/progresso/',
     titulo: 'Meu progresso',
-    descricao: 'Acompanhe seu progresso no curso Python do Zero: aulas concluídas, sequência de dias de estudo, e exporte ou importe seus dados quando quiser.',
+    descricao:
+      'Acompanhe seu progresso no curso Python do Zero: aulas concluídas, sequência de dias de estudo, e exporte ou importe seus dados quando quiser.',
     migalhas: [['/progresso/', 'Meu progresso']],
     corpo: () => `<div class="texto-longo" data-pagina-progresso>
 <h1>Meu progresso</h1>
@@ -330,10 +366,15 @@ ${botaoApagar}
   const certificado = {
     caminho: '/certificado/',
     titulo: 'Certificado de conclusão do curso Python do Zero',
-    descricao: 'Gere seu certificado de conclusão do curso livre Python do Zero. Ele é criado no seu navegador, com o seu nome, a data e a carga horária estimada.',
-    migalhas: [['/python/', 'Python do Zero'], ['/certificado/', 'Certificado']],
+    descricao:
+      'Gere seu certificado de conclusão do curso livre Python do Zero. Ele é criado no seu navegador, com o seu nome, a data e a carga horária estimada.',
+    migalhas: [
+      ['/python/', 'Python do Zero'],
+      ['/certificado/', 'Certificado'],
+    ],
     classe: 'pagina-certificado',
-    corpo: () => `<div class="texto-longo" data-pagina-certificado data-url-curso="${esc(m.abs('/python/'))}" data-marca="${nome}">
+    corpo:
+      () => `<div class="texto-longo" data-pagina-certificado data-url-curso="${esc(m.abs('/python/'))}" data-marca="${nome}">
 <h1>Certificado de conclusão</h1>
 <p class="lide">Quando você conclui todas as aulas publicadas do curso Python do Zero, pode gerar aqui o seu certificado, com o nome que você digitar.</p>
 <div class="resumo-caixa">
@@ -370,10 +411,24 @@ ${botaoApagar}
   const interpretador = {
     caminho: '/interpretador-python-online/',
     titulo: 'Interpretador Python online grátis',
-    descricao: 'Interpretador Python online, grátis e sem cadastro. Escreva e rode código Python no navegador, no celular ou no computador, sem instalar nada.',
+    descricao:
+      'Interpretador Python online, grátis e sem cadastro. Escreva e rode código Python no navegador, no celular ou no computador, sem instalar nada.',
     migalhas: [['/interpretador-python-online/', 'Interpretador Python online']],
     python: true,
-    jsonld: [{ '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Interpretador Python online', url: m.abs('/interpretador-python-online/'), applicationCategory: 'DeveloperApplication', operatingSystem: 'Qualquer navegador moderno', inLanguage: 'pt-BR', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'BRL' }, provider: m.organizacao }],
+    jsonld: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebApplication',
+        name: 'Interpretador Python online',
+        url: m.abs('/interpretador-python-online/'),
+        applicationCategory: 'DeveloperApplication',
+        operatingSystem: 'Qualquer navegador moderno',
+        inLanguage: 'pt-BR',
+        isAccessibleForFree: true,
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'BRL' },
+        provider: m.organizacao,
+      },
+    ],
     corpo: () => `<div class="texto-longo">
 <h1>Interpretador Python online</h1>
 <p class="lide">Escreva seu código Python, toque em <strong>Rodar</strong> e veja o resultado. Funciona no celular e no computador, sem instalar nada e sem cadastro.</p>
@@ -407,7 +462,8 @@ for numero in range(1, 4):
   const naoEncontrada = {
     caminho: '/404.html',
     titulo: 'Página não encontrada',
-    descricao: 'A página que você procurou não existe ou mudou de endereço. Volte para o início do Código do Zero ou abra o mapa do curso de Python.',
+    descricao:
+      'A página que você procurou não existe ou mudou de endereço. Volte para o início do Código do Zero ou abra o mapa do curso de Python.',
     noindex: true,
     semAnuncio: true,
     corpo: () => `<div class="texto-longo pagina-404">

@@ -13,18 +13,21 @@ const base = config.basePath;
 const erros = [];
 const erro = (pagina, msg) => erros.push(`${pagina}: ${msg}`);
 
-if (!existsSync(DIST)) { console.error('dist/ não existe. Rode "npm run build" antes.'); process.exit(1); }
+if (!existsSync(DIST)) {
+  console.error('dist/ não existe. Rode "npm run build" antes.');
+  process.exit(1);
+}
 
 function listar(pasta, prefixo = '') {
-  return readdirSync(pasta).flatMap((nome) => {
+  return readdirSync(pasta).flatMap(nome => {
     const c = join(pasta, nome);
     return statSync(c).isDirectory() ? listar(c, `${prefixo}${nome}/`) : [`${prefixo}${nome}`];
   });
 }
 const arquivos = new Set(listar(DIST));
-const paginas = [...arquivos].filter((f) => f.endsWith('.html') && !f.startsWith('assets/'));
-const html = new Map(paginas.map((f) => [f, readFileSync(join(DIST, f), 'utf8')]));
-const ids = new Map([...html].map(([f, h]) => [f, new Set([...h.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]))]));
+const paginas = [...arquivos].filter(f => f.endsWith('.html') && !f.startsWith('assets/'));
+const html = new Map(paginas.map(f => [f, readFileSync(join(DIST, f), 'utf8')]));
+const ids = new Map([...html].map(([f, h]) => [f, new Set([...h.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]))]));
 
 /** Converte uma URL interna (com basePath) no arquivo de dist/ correspondente. */
 function arquivoDe(caminho) {
@@ -34,7 +37,13 @@ function arquivoDe(caminho) {
   if (arquivos.has(`${rel}/index.html`)) return `${rel}/index.html`;
   return null;
 }
-const decodificar = (s) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+const decodificar = s =>
+  s
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>');
 
 let links = 0;
 let externos = 0;
@@ -49,7 +58,8 @@ for (const [pagina, h] of html) {
   if (!titulo) erro(pagina, 'sem <title>');
   if (!descricao) erro(pagina, 'sem meta description');
   if (titulo && titulos.has(titulo)) erro(pagina, `título repetido (também em ${titulos.get(titulo)})`);
-  if (descricao && descricoes.has(descricao)) erro(pagina, `descrição repetida (também em ${descricoes.get(descricao)})`);
+  if (descricao && descricoes.has(descricao))
+    erro(pagina, `descrição repetida (também em ${descricoes.get(descricao)})`);
   titulos.set(titulo, pagina);
   descricoes.set(descricao, pagina);
   const noindex = /<meta name="robots" content="noindex">/.test(h);
@@ -70,14 +80,26 @@ for (const [pagina, h] of html) {
   if (!csp) erro(pagina, 'sem Content-Security-Policy');
   else {
     const c = decodificar(csp);
-    const diretiva = (nome) => (c.split(';').map((d) => d.trim()).find((d) => d.startsWith(`${nome} `)) || '');
-    for (const exigida of ["default-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'"]) if (!c.includes(exigida)) erro(pagina, `CSP sem ${exigida}`);
+    const diretiva = nome =>
+      c
+        .split(';')
+        .map(d => d.trim())
+        .find(d => d.startsWith(`${nome} `)) || '';
+    for (const exigida of ["default-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'"])
+      if (!c.includes(exigida)) erro(pagina, `CSP sem ${exigida}`);
     const script = diretiva('script-src');
-    if (/'unsafe-inline'|'unsafe-eval'|\sdata:|\sblob:|\*(\s|$)/.test(script.replace("'wasm-unsafe-eval'", ''))) erro(pagina, `script-src permissivo demais: ${script}`);
+    if (/'unsafe-inline'|'unsafe-eval'|\sdata:|\sblob:|\*(\s|$)/.test(script.replace("'wasm-unsafe-eval'", '')))
+      erro(pagina, `script-src permissivo demais: ${script}`);
     const usaPython = /data-lab="/.test(h);
-    if (script.includes("'wasm-unsafe-eval'") !== usaPython) erro(pagina, `'wasm-unsafe-eval' ${usaPython ? 'faltando em página com Python' : 'presente em página sem Python'}`);
-    if (!config.temConsentimento && /https?:/.test(c)) erro(pagina, 'CSP libera domínio externo sem AdSense/GA4 configurado');
-    if (!config.temAnuncios && diretiva('style-src').includes("'unsafe-inline'")) erro(pagina, "style-src com 'unsafe-inline'");
+    if (script.includes("'wasm-unsafe-eval'") !== usaPython)
+      erro(
+        pagina,
+        `'wasm-unsafe-eval' ${usaPython ? 'faltando em página com Python' : 'presente em página sem Python'}`
+      );
+    if (!config.temConsentimento && /https?:/.test(c))
+      erro(pagina, 'CSP libera domínio externo sem AdSense/GA4 configurado');
+    if (!config.temAnuncios && diretiva('style-src').includes("'unsafe-inline'"))
+      erro(pagina, "style-src com 'unsafe-inline'");
   }
 
   // ----- segurança do HTML -----
@@ -91,7 +113,11 @@ for (const [pagina, h] of html) {
   if (/<[a-z][^>]*\son[a-z]+="/i.test(h)) erro(pagina, 'manipulador de evento em linha (onclick etc.)');
   if (/(href|src)="\s*(javascript|data|vbscript):/i.test(h)) erro(pagina, 'URL com esquema perigoso');
   for (const m of h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
-    try { JSON.parse(m[1]); } catch { erro(pagina, 'JSON-LD inválido'); }
+    try {
+      JSON.parse(m[1]);
+    } catch {
+      erro(pagina, 'JSON-LD inválido');
+    }
   }
 
   // ----- links e recursos -----
@@ -103,10 +129,12 @@ for (const [pagina, h] of html) {
     const url = decodificar(alvo);
     if (url.startsWith('mailto:')) continue;
     if (/^https?:\/\//.test(url)) {
-      if (tag !== 'a' && !(tag === 'link' && /rel="canonical"/.test(attrs))) erro(pagina, `recurso externo em <${tag}>: ${url}`);
+      if (tag !== 'a' && !(tag === 'link' && /rel="canonical"/.test(attrs)))
+        erro(pagina, `recurso externo em <${tag}>: ${url}`);
       if (tag === 'a') {
         externos += 1;
-        if (!/rel="[^"]*noopener[^"]*noreferrer[^"]*"/.test(attrs)) erro(pagina, `link externo sem rel="noopener noreferrer": ${url}`);
+        if (!/rel="[^"]*noopener[^"]*noreferrer[^"]*"/.test(attrs))
+          erro(pagina, `link externo sem rel="noopener noreferrer": ${url}`);
         if (!url.startsWith('https://')) erro(pagina, `link externo sem https: ${url}`);
       }
       continue;
@@ -115,40 +143,74 @@ for (const [pagina, h] of html) {
       if (url.length > 1 && !ids.get(pagina).has(url.slice(1))) erro(pagina, `âncora sem destino: ${url}`);
       continue;
     }
-    if (!url.startsWith(`${base}/`)) { erro(pagina, `link interno fora do basePath: ${url}`); continue; }
+    if (!url.startsWith(`${base}/`)) {
+      erro(pagina, `link interno fora do basePath: ${url}`);
+      continue;
+    }
     links += 1;
     const [semHash, hash] = url.split('#');
     const destino = arquivoDe(semHash.split('?')[0]);
-    if (!destino) { erro(pagina, `link quebrado: ${url}`); continue; }
-    if (hash && destino.endsWith('.html') && !ids.get(destino)?.has(hash)) erro(pagina, `âncora inexistente em ${destino}: #${hash}`);
+    if (!destino) {
+      erro(pagina, `link quebrado: ${url}`);
+      continue;
+    }
+    if (hash && destino.endsWith('.html') && !ids.get(destino)?.has(hash))
+      erro(pagina, `âncora inexistente em ${destino}: #${hash}`);
   }
 }
 
 // ----- arquivos obrigatórios -----
-for (const f of ['index.html', '404.html', 'sitemap.xml', 'robots.txt', 'manifest.webmanifest', 'favicon.svg', 'favicon.ico', 'og.png', '_headers', 'sobre/index.html', 'contato/index.html', 'privacidade/index.html', 'termos/index.html']) {
+for (const f of [
+  'index.html',
+  '404.html',
+  'sitemap.xml',
+  'robots.txt',
+  'manifest.webmanifest',
+  'favicon.svg',
+  'favicon.ico',
+  'og.png',
+  '_headers',
+  'sobre/index.html',
+  'contato/index.html',
+  'privacidade/index.html',
+  'termos/index.html',
+]) {
   if (!arquivos.has(f)) erro(f, 'arquivo obrigatório ausente');
 }
 const sitemap = readFileSync(join(DIST, 'sitemap.xml'), 'utf8');
-const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
 for (const loc of locs) {
-  if (!loc.startsWith(config.baseUrl)) { erro('sitemap.xml', `URL fora do baseUrl: ${loc}`); continue; }
+  if (!loc.startsWith(config.baseUrl)) {
+    erro('sitemap.xml', `URL fora do baseUrl: ${loc}`);
+    continue;
+  }
   if (!arquivoDe(base + loc.slice(config.baseUrl.length))) erro('sitemap.xml', `URL sem página: ${loc}`);
 }
 const manifest = JSON.parse(readFileSync(join(DIST, 'manifest.webmanifest'), 'utf8'));
-for (const icone of manifest.icons) if (!arquivoDe(icone.src)) erro('manifest.webmanifest', `ícone ausente: ${icone.src}`);
+for (const icone of manifest.icons)
+  if (!arquivoDe(icone.src)) erro('manifest.webmanifest', `ícone ausente: ${icone.src}`);
 if (manifest.start_url !== `${base}/`) erro('manifest.webmanifest', 'start_url fora do basePath');
-if ([...arquivos].some((f) => /(^|\/)(sw|service-worker)\.js$/.test(f))) erro('dist', 'há um service worker no site (não deveria)');
-if (!!config.emailContato !== arquivos.has('.well-known/security.txt')) erro('.well-known/security.txt', 'deve existir se, e somente se, emailContato estiver preenchido');
+if ([...arquivos].some(f => /(^|\/)(sw|service-worker)\.js$/.test(f)))
+  erro('dist', 'há um service worker no site (não deveria)');
+if (!!config.emailContato !== arquivos.has('.well-known/security.txt'))
+  erro('.well-known/security.txt', 'deve existir se, e somente se, emailContato estiver preenchido');
 
 // ----- nenhum script do site usa APIs perigosas -----
-for (const f of [...arquivos].filter((x) => /^assets\/v-[^/]+\/js\/.*\.js$/.test(x))) {
+for (const f of [...arquivos].filter(x => /^assets\/v-[^/]+\/js\/.*\.js$/.test(x))) {
   const js = readFileSync(join(DIST, f), 'utf8');
-  if (/\.innerHTML\s*=|\.outerHTML\s*=|insertAdjacentHTML|document\.write|\beval\(|new Function\(|localStorage\.clear\(/.test(js)) erro(f, 'uso de innerHTML/eval/document.write/localStorage.clear');
+  if (
+    /\.innerHTML\s*=|\.outerHTML\s*=|insertAdjacentHTML|document\.write|\beval\(|new Function\(|localStorage\.clear\(/.test(
+      js
+    )
+  )
+    erro(f, 'uso de innerHTML/eval/document.write/localStorage.clear');
   if (/serviceWorker\.register/.test(js)) erro(f, 'registro de service worker');
   if (/\b(prompt|alert|confirm)\(/.test(js)) erro(f, 'uso de prompt/alert/confirm');
 }
 
-console.log(`Conferidas ${paginas.length} páginas, ${links} links internos, ${externos} links externos, ${locs.length} URLs no sitemap.`);
+console.log(
+  `Conferidas ${paginas.length} páginas, ${links} links internos, ${externos} links externos, ${locs.length} URLs no sitemap.`
+);
 if (erros.length) {
   console.error(`\n${erros.length} problema(s):`);
   for (const e of erros.slice(0, 80)) console.error(`- ${e}`);

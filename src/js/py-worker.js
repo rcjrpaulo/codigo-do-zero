@@ -19,7 +19,8 @@ function despejar() {
 // Chamado pelo Python a cada pedaço de saída. Junta e envia em lotes para não afogar a aba.
 function emitir(tipo, texto) {
   const ultimo = fila[fila.length - 1];
-  if (ultimo && ultimo[0] === tipo) ultimo[1] += texto; else fila.push([String(tipo), String(texto)]);
+  if (ultimo && ultimo[0] === tipo) ultimo[1] += texto;
+  else fila.push([String(tipo), String(texto)]);
   tamanho += texto.length;
   if (tamanho > 4000 || Date.now() - ultimoEnvio > 80) despejar();
 }
@@ -28,13 +29,30 @@ function emitir(tipo, texto) {
 // Tirar essas funções do escopo é uma barreira a mais contra código colado de terceiros
 // (não é uma caixa-forte: veja "Código do aluno" em NOTAS.md).
 function fecharPortas() {
-  const nomes = ['fetch', 'XMLHttpRequest', 'WebSocket', 'WebSocketStream', 'WebTransport', 'EventSource', 'RTCPeerConnection',
-    'indexedDB', 'caches', 'cookieStore', 'Worker', 'SharedWorker', 'BroadcastChannel', 'importScripts'];
+  const nomes = [
+    'fetch',
+    'XMLHttpRequest',
+    'WebSocket',
+    'WebSocketStream',
+    'WebTransport',
+    'EventSource',
+    'RTCPeerConnection',
+    'indexedDB',
+    'caches',
+    'cookieStore',
+    'Worker',
+    'SharedWorker',
+    'BroadcastChannel',
+    'importScripts',
+  ];
   for (const nome of nomes) {
     for (let alvo = self; alvo; alvo = Object.getPrototypeOf(alvo)) {
       try {
-        if (Object.hasOwn(alvo, nome)) Object.defineProperty(alvo, nome, { value: undefined, writable: false, configurable: false });
-      } catch { /* propriedade que o navegador não deixa trocar */ }
+        if (Object.hasOwn(alvo, nome))
+          Object.defineProperty(alvo, nome, { value: undefined, writable: false, configurable: false });
+      } catch {
+        /* propriedade que o navegador não deixa trocar */
+      }
     }
   }
 }
@@ -51,7 +69,7 @@ async function preparar(config) {
   self.postMessage({ tipo: 'pronto' });
 }
 
-self.onmessage = async (ev) => {
+self.onmessage = async ev => {
   const msg = ev.data;
   try {
     if (!pyodide) await preparar(msg.config);

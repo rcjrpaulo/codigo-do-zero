@@ -7,11 +7,12 @@ const BASE = document.documentElement.dataset.base || '';
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 function tituloDaAula(mapa, slug) {
-  return mapa.modulos.flatMap((mod) => mod.aulas).find((a) => a.slug === slug).titulo;
+  return mapa.modulos.flatMap(mod => mod.aulas).find(a => a.slug === slug).titulo;
 }
 
 function fraseDaSequencia(seq) {
-  if (seq.atual >= 2) return ` Sequência: ${seq.atual} dias seguidos${seq.estudouHoje ? '' : ' (estude hoje para não perder)'}.`;
+  if (seq.atual >= 2)
+    return ` Sequência: ${seq.atual} dias seguidos${seq.estudouHoje ? '' : ' (estude hoje para não perder)'}.`;
   if (seq.atual === 1 && seq.estudouHoje) return ' Você já estudou hoje.';
   return '';
 }
@@ -26,23 +27,33 @@ function pintarMapa(mapa, resumo, seq) {
       const estado = li.querySelector('[data-estado]');
       li.classList.toggle('concluida', aula.concluida);
       li.classList.toggle('iniciada', !aula.concluida && aula.feitos > 0);
-      if (estado) estado.textContent = aula.concluida ? 'concluída' : aula.feitos > 0 ? `${aula.feitos} de ${aula.total}` : '';
+      if (estado)
+        estado.textContent = aula.concluida ? 'concluída' : aula.feitos > 0 ? `${aula.feitos} de ${aula.total}` : '';
     }
   }
   const barra = raiz.querySelector('[data-mapa="barra"]');
   const pct = raiz.querySelector('[data-mapa="percentual"]');
   const frase = raiz.querySelector('[data-mapa="frase"]');
   const continuar = raiz.querySelector('[data-mapa="continuar"]');
-  if (barra) { barra.value = resumo.percentual; barra.textContent = `${resumo.percentual}%`; }
+  if (barra) {
+    barra.value = resumo.percentual;
+    barra.textContent = `${resumo.percentual}%`;
+  }
   if (pct) pct.textContent = resumo.exerciciosFeitos > 0 ? `${resumo.percentual}%` : '';
   if (frase) {
-    frase.textContent = resumo.exerciciosFeitos > 0
-      ? `${plural(resumo.aulasConcluidas, 'aula concluída', 'aulas concluídas')} de ${resumo.aulasPublicadas} e ${plural(resumo.exerciciosFeitos, 'exercício resolvido', 'exercícios resolvidos')} de ${resumo.exerciciosTotal}.${fraseDaSequencia(seq)}`
-      : 'Seu progresso fica guardado neste aparelho, sem cadastro.';
+    frase.textContent =
+      resumo.exerciciosFeitos > 0
+        ? `${plural(resumo.aulasConcluidas, 'aula concluída', 'aulas concluídas')} de ${resumo.aulasPublicadas} e ${plural(resumo.exerciciosFeitos, 'exercício resolvido', 'exercícios resolvidos')} de ${resumo.exerciciosTotal}.${fraseDaSequencia(seq)}`
+        : 'Seu progresso fica guardado neste aparelho, sem cadastro.';
   }
   if (continuar) {
-    if (resumo.completo) { continuar.textContent = 'Gerar meu certificado'; continuar.href = `${BASE}/certificado/`; }
-    else if (resumo.exerciciosFeitos > 0 && resumo.continuar) { continuar.textContent = 'Continuar de onde parei'; continuar.href = `${BASE}/python/${resumo.continuar}/`; }
+    if (resumo.completo) {
+      continuar.textContent = 'Gerar meu certificado';
+      continuar.href = `${BASE}/certificado/`;
+    } else if (resumo.exerciciosFeitos > 0 && resumo.continuar) {
+      continuar.textContent = 'Continuar de onde parei';
+      continuar.href = `${BASE}/python/${resumo.continuar}/`;
+    }
   }
 }
 
@@ -67,15 +78,19 @@ function pintarAula(mapa, resumo) {
   const artigo = document.querySelector('article[data-aula]');
   if (!artigo) return;
   const slug = artigo.dataset.aula;
-  const aula = resumo.modulos.flatMap((m) => m.aulas).find((a) => a.slug === slug);
+  const aula = resumo.modulos.flatMap(m => m.aulas).find(a => a.slug === slug);
   if (!aula) return;
   const selo = artigo.querySelector('[data-aula-estado]');
   const frase = artigo.querySelector('[data-aula-frase]');
   if (selo) selo.hidden = !aula.concluida;
   if (frase) {
     frase.textContent = aula.concluida
-      ? (resumo.completo ? 'Aula concluída. Você terminou todas as aulas publicadas: o certificado está liberado.' : 'Aula concluída. Pode seguir para a próxima.')
-      : aula.feitos > 0 ? `Você resolveu ${aula.feitos} de ${aula.total} exercícios desta aula.` : 'Resolva os exercícios desta aula para marcar como concluída.';
+      ? resumo.completo
+        ? 'Aula concluída. Você terminou todas as aulas publicadas: o certificado está liberado.'
+        : 'Aula concluída. Pode seguir para a próxima.'
+      : aula.feitos > 0
+        ? `Você resolveu ${aula.feitos} de ${aula.total} exercícios desta aula.`
+        : 'Resolva os exercícios desta aula para marcar como concluída.';
     frase.classList.toggle('status-ok', aula.concluida);
   }
 }
@@ -109,5 +124,7 @@ export function iniciar() {
   if (artigo) gravarProgresso(registrarVisita(lerProgresso(), artigo.dataset.aula));
   pintar();
   document.addEventListener('cdz:progresso', pintar);
-  window.addEventListener('storage', (ev) => { if (!ev.key || ev.key.startsWith('cdz:')) pintar(); });
+  window.addEventListener('storage', ev => {
+    if (!ev.key || ev.key.startsWith('cdz:')) pintar();
+  });
 }

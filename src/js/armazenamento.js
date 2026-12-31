@@ -2,7 +2,14 @@
 //  - toda chave do site começa com "cdz:" (em rcjrpaulo.github.io outros sites dividem a mesma origem);
 //  - nada lido daqui é confiável: tudo passa por validação antes de ser usado;
 //  - apagar remove SÓ as chaves com o prefixo; a limpeza geral do armazenamento nunca é usada.
-import { validarProgresso, progressoVazio, validarRascunhos, limparNome, ehIdDeExercicio, LIMITES } from './nucleo/progresso.js';
+import {
+  validarProgresso,
+  progressoVazio,
+  validarRascunhos,
+  limparNome,
+  ehIdDeExercicio,
+  LIMITES,
+} from './nucleo/progresso.js';
 
 export const PREFIXO = 'cdz:';
 const CHAVE_PROGRESSO = `${PREFIXO}progresso`;
@@ -11,18 +18,35 @@ const CHAVE_CONSENTIMENTO = `${PREFIXO}consentimento`;
 const PREFIXO_RASCUNHO = `${PREFIXO}rascunho:`;
 
 function ler(chave) {
-  try { return window.localStorage.getItem(chave); } catch { return null; }
+  try {
+    return window.localStorage.getItem(chave);
+  } catch {
+    return null;
+  }
 }
 function gravar(chave, valor) {
-  try { window.localStorage.setItem(chave, valor); return true; } catch { return false; }
+  try {
+    window.localStorage.setItem(chave, valor);
+    return true;
+  } catch {
+    return false;
+  }
 }
 function remover(chave) {
-  try { window.localStorage.removeItem(chave); } catch { /* sem armazenamento */ }
+  try {
+    window.localStorage.removeItem(chave);
+  } catch {
+    /* sem armazenamento */
+  }
 }
 function lerJson(chave, limite = 400000) {
   const texto = ler(chave);
   if (typeof texto !== 'string' || texto.length > limite) return null;
-  try { return JSON.parse(texto); } catch { return null; }
+  try {
+    return JSON.parse(texto);
+  } catch {
+    return null;
+  }
 }
 
 export function lerProgresso() {
@@ -54,7 +78,9 @@ function chavesDoSite() {
       const c = window.localStorage.key(i);
       if (typeof c === 'string' && c.startsWith(PREFIXO)) chaves.push(c);
     }
-  } catch { /* sem armazenamento */ }
+  } catch {
+    /* sem armazenamento */
+  }
   return chaves;
 }
 export function todosOsRascunhos() {
@@ -65,8 +91,12 @@ export function todosOsRascunhos() {
   return validarRascunhos(bruto);
 }
 
-export function lerNome() { return limparNome(ler(CHAVE_NOME) || ''); }
-export function gravarNome(nome) { return gravar(CHAVE_NOME, limparNome(nome)); }
+export function lerNome() {
+  return limparNome(ler(CHAVE_NOME) || '');
+}
+export function gravarNome(nome) {
+  return gravar(CHAVE_NOME, limparNome(nome));
+}
 
 /** @returns {{anuncios:boolean, estatisticas:boolean, em:string} | null} */
 export function lerConsentimento() {
@@ -76,7 +106,10 @@ export function lerConsentimento() {
   return { anuncios: c.anuncios, estatisticas: c.estatisticas, em: typeof c.em === 'string' ? c.em.slice(0, 30) : '' };
 }
 export function gravarConsentimento(anuncios, estatisticas) {
-  return gravar(CHAVE_CONSENTIMENTO, JSON.stringify({ v: 1, anuncios: !!anuncios, estatisticas: !!estatisticas, em: new Date().toISOString() }));
+  return gravar(
+    CHAVE_CONSENTIMENTO,
+    JSON.stringify({ v: 1, anuncios: !!anuncios, estatisticas: !!estatisticas, em: new Date().toISOString() })
+  );
 }
 
 /** Apaga tudo o que ESTE site guardou (só chaves com o prefixo). Devolve quantas chaves removeu. */

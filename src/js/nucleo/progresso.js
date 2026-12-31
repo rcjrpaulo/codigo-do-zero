@@ -43,13 +43,17 @@ export function dataValida(texto) {
 
 /** Data local do aparelho em AAAA-MM-DD. */
 export function dataLocal(agora = new Date()) {
-  const p = (n) => String(n).padStart(2, '0');
+  const p = n => String(n).padStart(2, '0');
   return `${agora.getFullYear()}-${p(agora.getMonth() + 1)}-${p(agora.getDate())}`;
 }
 
-const ehObjetoSimples = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
-const idExercicioValido = (id) => typeof id === 'string' && id.length <= 120 && RE_ID_EXERCICIO.test(id) && !id.split('.').some((parte) => PROIBIDAS.has(parte));
-const slugValido = (s) => typeof s === 'string' && s.length <= 80 && RE_SLUG.test(s) && !PROIBIDAS.has(s);
+const ehObjetoSimples = o => o !== null && typeof o === 'object' && !Array.isArray(o);
+const idExercicioValido = id =>
+  typeof id === 'string' &&
+  id.length <= 120 &&
+  RE_ID_EXERCICIO.test(id) &&
+  !id.split('.').some(parte => PROIBIDAS.has(parte));
+const slugValido = s => typeof s === 'string' && s.length <= 80 && RE_SLUG.test(s) && !PROIBIDAS.has(s);
 
 /**
  * Recebe qualquer coisa (vinda do localStorage ou de um arquivo importado) e devolve
@@ -58,8 +62,10 @@ const slugValido = (s) => typeof s === 'string' && s.length <= 80 && RE_SLUG.tes
  */
 export function validarProgresso(bruto) {
   const limpo = progressoVazio();
-  if (!ehObjetoSimples(bruto)) return { ok: false, progresso: limpo, descartados: 0, motivo: 'O conteúdo não é um progresso do Código do Zero.' };
-  if (bruto.v !== VERSAO) return { ok: false, progresso: limpo, descartados: 0, motivo: 'Versão de progresso desconhecida.' };
+  if (!ehObjetoSimples(bruto))
+    return { ok: false, progresso: limpo, descartados: 0, motivo: 'O conteúdo não é um progresso do Código do Zero.' };
+  if (bruto.v !== VERSAO)
+    return { ok: false, progresso: limpo, descartados: 0, motivo: 'Versão de progresso desconhecida.' };
   let descartados = 0;
 
   if (ehObjetoSimples(bruto.exercicios)) {
@@ -67,7 +73,10 @@ export function validarProgresso(bruto) {
     let n = 0;
     for (const id of Object.keys(bruto.exercicios)) {
       const item = bruto.exercicios[id];
-      if (n >= LIMITES.exercicios || !idExercicioValido(id) || !ehObjetoSimples(item) || typeof item.ok !== 'boolean') { descartados += 1; continue; }
+      if (n >= LIMITES.exercicios || !idExercicioValido(id) || !ehObjetoSimples(item) || typeof item.ok !== 'boolean') {
+        descartados += 1;
+        continue;
+      }
       const t = Number.isInteger(item.t) && item.t >= 0 ? Math.min(item.t, LIMITES.tentativas) : 0;
       const em = dataValida(item.em) ? item.em : null;
       exercicios[id] = { ok: item.ok, t, em };
@@ -80,7 +89,10 @@ export function validarProgresso(bruto) {
     const quizzes = Object.create(null);
     let n = 0;
     for (const slug of Object.keys(bruto.quizzes)) {
-      if (n >= LIMITES.quizzes || !slugValido(slug) || !dataValida(bruto.quizzes[slug])) { descartados += 1; continue; }
+      if (n >= LIMITES.quizzes || !slugValido(slug) || !dataValida(bruto.quizzes[slug])) {
+        descartados += 1;
+        continue;
+      }
       quizzes[slug] = bruto.quizzes[slug];
       n += 1;
     }
@@ -90,7 +102,8 @@ export function validarProgresso(bruto) {
   if (Array.isArray(bruto.dias)) {
     const dias = new Set();
     for (const d of bruto.dias.slice(0, LIMITES.dias * 2)) {
-      if (dataValida(d)) dias.add(d); else descartados += 1;
+      if (dataValida(d)) dias.add(d);
+      else descartados += 1;
     }
     limpo.dias = [...dias].sort().slice(-LIMITES.dias);
   }
@@ -163,7 +176,10 @@ export function calcularSequencia(dias, hoje = dataLocal()) {
   let atual = 0;
   if (dataValida(hoje)) {
     let cursor = conjunto.has(hoje) ? hoje : diaAnterior(hoje);
-    while (conjunto.has(cursor)) { atual += 1; cursor = diaAnterior(cursor); }
+    while (conjunto.has(cursor)) {
+      atual += 1;
+      cursor = diaAnterior(cursor);
+    }
   }
   return { atual, melhor, estudouHoje: conjunto.has(hoje), total: conjunto.size };
 }
@@ -175,13 +191,18 @@ export function calcularSequencia(dias, hoje = dataLocal()) {
 export function resumoDoCurso(progresso, mapa) {
   const p = validarProgresso(progresso).progresso;
   const modulos = [];
-  let aulasPublicadas = 0, aulasConcluidas = 0, exerciciosTotal = 0, exerciciosFeitos = 0, minutosConcluidos = 0, minutosTotal = 0;
+  let aulasPublicadas = 0,
+    aulasConcluidas = 0,
+    exerciciosTotal = 0,
+    exerciciosFeitos = 0,
+    minutosConcluidos = 0,
+    minutosTotal = 0;
   let proxima = null;
   for (const mod of mapa?.modulos || []) {
     const aulas = [];
     for (const aula of mod.aulas || []) {
       const ids = aula.exercicios || [];
-      const feitos = ids.filter((id) => p.exercicios[id]?.ok).length;
+      const feitos = ids.filter(id => p.exercicios[id]?.ok).length;
       const publicada = aula.publicada !== false;
       const concluida = publicada && ids.length > 0 && feitos === ids.length;
       if (publicada) {
@@ -189,20 +210,39 @@ export function resumoDoCurso(progresso, mapa) {
         exerciciosTotal += ids.length;
         exerciciosFeitos += feitos;
         minutosTotal += aula.minutos || 0;
-        if (concluida) { aulasConcluidas += 1; minutosConcluidos += aula.minutos || 0; }
-        else if (!proxima) proxima = aula.slug;
+        if (concluida) {
+          aulasConcluidas += 1;
+          minutosConcluidos += aula.minutos || 0;
+        } else if (!proxima) proxima = aula.slug;
       }
-      aulas.push({ slug: aula.slug, titulo: aula.titulo, publicada, concluida, feitos, total: ids.length, quiz: !!p.quizzes[aula.slug] });
+      aulas.push({
+        slug: aula.slug,
+        titulo: aula.titulo,
+        publicada,
+        concluida,
+        feitos,
+        total: ids.length,
+        quiz: !!p.quizzes[aula.slug],
+      });
     }
     modulos.push({ id: mod.id, titulo: mod.titulo, aulas });
   }
   const completo = aulasPublicadas > 0 && aulasConcluidas === aulasPublicadas;
   return {
-    modulos, aulasPublicadas, aulasConcluidas, exerciciosTotal, exerciciosFeitos, minutosConcluidos, minutosTotal,
+    modulos,
+    aulasPublicadas,
+    aulasConcluidas,
+    exerciciosTotal,
+    exerciciosFeitos,
+    minutosConcluidos,
+    minutosTotal,
     percentual: exerciciosTotal ? Math.floor((exerciciosFeitos / exerciciosTotal) * 100) : 0,
     completo,
     proxima,
-    continuar: p.ultima && modulos.some((m) => m.aulas.some((a) => a.slug === p.ultima && a.publicada && !a.concluida)) ? p.ultima : proxima,
+    continuar:
+      p.ultima && modulos.some(m => m.aulas.some(a => a.slug === p.ultima && a.publicada && !a.concluida))
+        ? p.ultima
+        : proxima,
   };
 }
 
@@ -227,7 +267,11 @@ export function validarRascunhos(bruto) {
 /** Texto do arquivo de exportação. */
 export function exportarProgresso(progresso, agora = new Date(), rascunhos = {}) {
   const p = validarProgresso(progresso).progresso;
-  return JSON.stringify({ app: APP, exportadoEm: agora.toISOString(), progresso: p, rascunhos: validarRascunhos(rascunhos) }, null, 2);
+  return JSON.stringify(
+    { app: APP, exportadoEm: agora.toISOString(), progresso: p, rascunhos: validarRascunhos(rascunhos) },
+    null,
+    2
+  );
 }
 
 /**
@@ -236,7 +280,8 @@ export function exportarProgresso(progresso, agora = new Date(), rascunhos = {})
  */
 export function importarProgresso(texto) {
   if (typeof texto !== 'string') return { ok: false, motivo: 'Arquivo inválido.' };
-  if (texto.length > LIMITES.tamanhoArquivo) return { ok: false, motivo: 'O arquivo é grande demais para ser um progresso do Código do Zero.' };
+  if (texto.length > LIMITES.tamanhoArquivo)
+    return { ok: false, motivo: 'O arquivo é grande demais para ser um progresso do Código do Zero.' };
   let dados;
   try {
     dados = JSON.parse(texto);
@@ -258,9 +303,16 @@ export function juntarProgressos(a, b) {
   const exercicios = { ...pa.exercicios };
   for (const [id, item] of Object.entries(pb.exercicios)) {
     const atual = exercicios[id];
-    if (!atual) { exercicios[id] = item; continue; }
+    if (!atual) {
+      exercicios[id] = item;
+      continue;
+    }
     const datas = [atual.em, item.em].filter(Boolean).sort();
-    exercicios[id] = { ok: atual.ok || item.ok, t: Math.min(Math.max(atual.t, item.t), LIMITES.tentativas), em: datas[0] || null };
+    exercicios[id] = {
+      ok: atual.ok || item.ok,
+      t: Math.min(Math.max(atual.t, item.t), LIMITES.tentativas),
+      em: datas[0] || null,
+    };
   }
   const quizzes = { ...pb.quizzes };
   for (const [slug, data] of Object.entries(pa.quizzes)) {
@@ -285,4 +337,4 @@ export function limparNome(texto) {
     .slice(0, 60);
 }
 
-export const ehIdDeExercicio = (id) => idExercicioValido(id);
+export const ehIdDeExercicio = id => idExercicioValido(id);

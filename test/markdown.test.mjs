@@ -3,29 +3,41 @@ import assert from 'node:assert/strict';
 import { markdown, inline, textoPuro, slugificar } from '../scripts/lib/markdown.mjs';
 import { separarFrontMatter, conferirMeta, ErroDeConteudo } from '../scripts/lib/frontmatter.mjs';
 
-const ctx = { base: '/codigo-do-zero', codigo: (info, texto) => `<pre data-info="${info}">${texto.replace(/</g, '&lt;')}</pre>` };
+const ctx = {
+  base: '/codigo-do-zero',
+  codigo: (info, texto) => `<pre data-info="${info}">${texto.replace(/</g, '&lt;')}</pre>`,
+};
 
 test('markdown escapa HTML do autor em parágrafos, listas, tabelas e títulos', () => {
-  const html = markdown([
-    '## Título <script>alert(1)</script>',
-    '',
-    'Texto com <img src=x onerror=alert(1)> e <b>negrito cru</b>.',
-    '',
-    '- item <iframe src="https://x"></iframe>',
-    '',
-    '| a | b |',
-    '|---|---|',
-    '| <svg onload=alert(1)> | ok |',
-    '',
-    '> [!atencao]',
-    '> cuidado <script>x</script>',
-  ].join('\n'), ctx);
+  const html = markdown(
+    [
+      '## Título <script>alert(1)</script>',
+      '',
+      'Texto com <img src=x onerror=alert(1)> e <b>negrito cru</b>.',
+      '',
+      '- item <iframe src="https://x"></iframe>',
+      '',
+      '| a | b |',
+      '|---|---|',
+      '| <svg onload=alert(1)> | ok |',
+      '',
+      '> [!atencao]',
+      '> cuidado <script>x</script>',
+    ].join('\n'),
+    ctx
+  );
   assert.ok(!/<script|<img|<iframe|<svg|<b>/i.test(html), html);
   assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'));
 });
 
 test('markdown recusa links javascript:, data: e protocolo relativo', () => {
-  for (const url of ['javascript:alert(1)', 'JAVASCRIPT:alert(1)', 'data:text/html,x', '//evil.example', 'vbscript:x']) {
+  for (const url of [
+    'javascript:alert(1)',
+    'JAVASCRIPT:alert(1)',
+    'data:text/html,x',
+    '//evil.example',
+    'vbscript:x',
+  ]) {
     assert.throws(() => markdown(`Veja [aqui](${url}).`, ctx), /link não permitido/, url);
   }
 });
@@ -38,7 +50,10 @@ test('links internos recebem o basePath e links externos recebem rel seguro', ()
 });
 
 test('inline: código, negrito, itálico e kbd; nada mais vira tag', () => {
-  assert.equal(inline('`a < b` e **forte** e *leve* e <kbd>Tab</kbd>'), '<code>a &lt; b</code> e <strong>forte</strong> e <em>leve</em> e <kbd>Tab</kbd>');
+  assert.equal(
+    inline('`a < b` e **forte** e *leve* e <kbd>Tab</kbd>'),
+    '<code>a &lt; b</code> e <strong>forte</strong> e <em>leve</em> e <kbd>Tab</kbd>'
+  );
   assert.equal(inline('<kbd><img src=x></kbd>'), '&lt;kbd&gt;&lt;img src=x&gt;&lt;/kbd&gt;');
   assert.equal(inline('2 * 3 * 4'), '2 * 3 * 4');
 });
@@ -53,12 +68,18 @@ test('blocos de código passam pelo gerador informado, com o texto intacto', () 
 });
 
 test('textoPuro e slugificar', () => {
-  assert.equal(textoPuro('## Olá\n\nUse `print()` e veja [o curso](/python/) **agora**.'), 'Olá Use print() e veja o curso agora.');
+  assert.equal(
+    textoPuro('## Olá\n\nUse `print()` e veja [o curso](/python/) **agora**.'),
+    'Olá Use print() e veja o curso agora.'
+  );
   assert.equal(slugificar('Função (def) & Ação!'), 'funcao-def-acao');
 });
 
 test('front matter: lê texto e listas, recusa o que está fora do formato', () => {
-  const { meta, corpo, linhaDoCorpo } = separarFrontMatter('---\ntitulo: "Olá: mundo"\nobjetivos:\n  - um\n  - dois\n---\n\nCorpo', 'x.md');
+  const { meta, corpo, linhaDoCorpo } = separarFrontMatter(
+    '---\ntitulo: "Olá: mundo"\nobjetivos:\n  - um\n  - dois\n---\n\nCorpo',
+    'x.md'
+  );
   assert.deepEqual(meta, { titulo: 'Olá: mundo', objetivos: ['um', 'dois'] });
   assert.equal(corpo.trim(), 'Corpo');
   assert.equal(linhaDoCorpo, 7);
@@ -69,8 +90,18 @@ test('front matter: lê texto e listas, recusa o que está fora do formato', () 
 });
 
 test('conferirMeta: chave desconhecida, obrigatória ausente, tipos e limites', () => {
-  const esquema = { titulo: { tipo: 'texto', obrigatorio: true, max: 10 }, minutos: { tipo: 'inteiro', min: 5, max: 60 }, nivel: { tipo: 'opcoes', opcoes: ['facil', 'medio'] }, em: { tipo: 'data' } };
-  assert.deepEqual(conferirMeta({ titulo: 'Oi', minutos: '15', nivel: 'facil', em: '2026-12-30' }, esquema, 'x.md'), { titulo: 'Oi', minutos: 15, nivel: 'facil', em: '2026-12-30' });
+  const esquema = {
+    titulo: { tipo: 'texto', obrigatorio: true, max: 10 },
+    minutos: { tipo: 'inteiro', min: 5, max: 60 },
+    nivel: { tipo: 'opcoes', opcoes: ['facil', 'medio'] },
+    em: { tipo: 'data' },
+  };
+  assert.deepEqual(conferirMeta({ titulo: 'Oi', minutos: '15', nivel: 'facil', em: '2026-12-30' }, esquema, 'x.md'), {
+    titulo: 'Oi',
+    minutos: 15,
+    nivel: 'facil',
+    em: '2026-12-30',
+  });
   assert.throws(() => conferirMeta({ titulo: 'Oi', outra: 'x' }, esquema, 'x.md'), /desconhecida/);
   assert.throws(() => conferirMeta({}, esquema, 'x.md'), ErroDeConteudo);
   assert.throws(() => conferirMeta({ titulo: 'longo demais mesmo' }, esquema, 'x.md'), ErroDeConteudo);
@@ -81,13 +112,35 @@ test('conferirMeta: chave desconhecida, obrigatória ausente, tipos e limites', 
 });
 
 test('markdown: listas com continuação, sublista, listas coladas, linha horizontal, citação e tabela irregular', () => {
-  const html = markdown([
-    '1. um', '   continua', '2. dois', '  - filho', '    segue o filho', '- outra lista', '',
-    '---', '', '> citação simples', '> segunda linha', '',
-    '| a | b |', '|---|---|', '| só uma |', '| x \\| y | z |', '',
-    'parágrafo', '- lista colada', 'fim da lista',
-  ].join('\n'), ctx);
-  assert.match(html, /<ol>\n<li>um continua<\/li>\n<li>dois<ul>\n<li>filho segue o filho<\/li>\n<\/ul>\n<\/li>\n<\/ol>\n<ul>\n<li>outra lista<\/li>/);
+  const html = markdown(
+    [
+      '1. um',
+      '   continua',
+      '2. dois',
+      '  - filho',
+      '    segue o filho',
+      '- outra lista',
+      '',
+      '---',
+      '',
+      '> citação simples',
+      '> segunda linha',
+      '',
+      '| a | b |',
+      '|---|---|',
+      '| só uma |',
+      '| x \\| y | z |',
+      '',
+      'parágrafo',
+      '- lista colada',
+      'fim da lista',
+    ].join('\n'),
+    ctx
+  );
+  assert.match(
+    html,
+    /<ol>\n<li>um continua<\/li>\n<li>dois<ul>\n<li>filho segue o filho<\/li>\n<\/ul>\n<\/li>\n<\/ol>\n<ul>\n<li>outra lista<\/li>/
+  );
   assert.match(html, /<hr>\n<blockquote><p>citação simples segunda linha<\/p>\n<\/blockquote>/);
   assert.match(html, /<td>só uma<\/td><td><\/td>/);
   assert.match(html, /<td>x \| y<\/td>/);
@@ -106,7 +159,12 @@ test('front matter: fechamento, comentário, listas vazias, tipos trocados, data
   assert.throws(() => separarFrontMatter('---\ntitulo: a', 'x.md'), /fechamento/);
   assert.throws(() => separarFrontMatter('---\nitens:\n  - ""\n---', 'x.md'), /item de lista vazio/);
   assert.deepEqual(separarFrontMatter('---\n# comentário\n\ntitulo: a\n---', 'x.md').meta, { titulo: 'a' });
-  const esquema = { itens: { tipo: 'lista', min: 2 }, livre: { tipo: 'lista' }, texto: { tipo: 'texto', min: 5 }, em: { tipo: 'data' } };
+  const esquema = {
+    itens: { tipo: 'lista', min: 2 },
+    livre: { tipo: 'lista' },
+    texto: { tipo: 'texto', min: 5 },
+    em: { tipo: 'data' },
+  };
   const recusa = (meta, motivo) => assert.throws(() => conferirMeta(meta, esquema, 'x.md'), motivo);
   recusa({ itens: 'a' }, /precisa ser uma lista/);
   recusa({ itens: ['a'] }, /pelo menos 2/);

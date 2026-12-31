@@ -1,25 +1,61 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  VERSAO, APP, LIMITES, progressoVazio, dataValida, validarProgresso, registrarExercicio, registrarQuiz, registrarVisita,
-  calcularSequencia, resumoDoCurso, validarRascunhos, exportarProgresso, importarProgresso, juntarProgressos, horasEstimadas, limparNome, ehIdDeExercicio,
+  VERSAO,
+  APP,
+  LIMITES,
+  progressoVazio,
+  dataValida,
+  validarProgresso,
+  registrarExercicio,
+  registrarQuiz,
+  registrarVisita,
+  calcularSequencia,
+  resumoDoCurso,
+  validarRascunhos,
+  exportarProgresso,
+  importarProgresso,
+  juntarProgressos,
+  horasEstimadas,
+  limparNome,
+  ehIdDeExercicio,
 } from '../src/js/nucleo/progresso.js';
 
 const MAPA = {
   curso: 'Python do Zero',
   modulos: [
-    { id: 'm1', titulo: 'Um', aulas: [
-      { slug: 'aula-a', titulo: 'A', minutos: 30, publicada: true, exercicios: ['aula-a.um', 'aula-a.dois'] },
-      { slug: 'aula-b', titulo: 'B', minutos: 45, publicada: true, exercicios: ['aula-b.um'] },
-    ] },
-    { id: 'm2', titulo: 'Dois', aulas: [{ slug: 'aula-c', titulo: 'C', minutos: 60, publicada: false, exercicios: [] }] },
+    {
+      id: 'm1',
+      titulo: 'Um',
+      aulas: [
+        { slug: 'aula-a', titulo: 'A', minutos: 30, publicada: true, exercicios: ['aula-a.um', 'aula-a.dois'] },
+        { slug: 'aula-b', titulo: 'B', minutos: 45, publicada: true, exercicios: ['aula-b.um'] },
+      ],
+    },
+    {
+      id: 'm2',
+      titulo: 'Dois',
+      aulas: [{ slug: 'aula-c', titulo: 'C', minutos: 60, publicada: false, exercicios: [] }],
+    },
   ],
 };
 
 test('dataValida aceita só datas reais em AAAA-MM-DD', () => {
   assert.equal(dataValida('2026-12-30'), true);
   assert.equal(dataValida('2028-02-29'), true);
-  for (const ruim of ['2026-02-30', '2026-13-01', '26-12-30', '2026-12-30T10:00', '1999-01-01', '9999-01-01', '', null, 20261230, '<b>']) assert.equal(dataValida(ruim), false, String(ruim));
+  for (const ruim of [
+    '2026-02-30',
+    '2026-13-01',
+    '26-12-30',
+    '2026-12-30T10:00',
+    '1999-01-01',
+    '9999-01-01',
+    '',
+    null,
+    20261230,
+    '<b>',
+  ])
+    assert.equal(dataValida(ruim), false, String(ruim));
 });
 
 test('validarProgresso devolve objeto novo e descarta o que é inválido', () => {
@@ -60,7 +96,8 @@ test('validarProgresso recusa tipos errados e versão desconhecida', () => {
 });
 
 test('__proto__, constructor e prototype nunca poluem objetos', () => {
-  const texto = '{"app":"codigo-do-zero","progresso":{"v":1,"__proto__":{"poluido":true},"exercicios":{"__proto__":{"ok":true,"t":1},"constructor.prototype":{"ok":true,"t":1},"constructor":{"ok":true,"t":1}},"quizzes":{"__proto__":"2026-12-29","constructor":"2026-12-29","prototype":"2026-12-29"},"dias":[],"ultima":"__proto__"},"rascunhos":{"__proto__":"x","constructor":"y","aula-a.um":"print(1)"}}';
+  const texto =
+    '{"app":"codigo-do-zero","progresso":{"v":1,"__proto__":{"poluido":true},"exercicios":{"__proto__":{"ok":true,"t":1},"constructor.prototype":{"ok":true,"t":1},"constructor":{"ok":true,"t":1}},"quizzes":{"__proto__":"2026-12-29","constructor":"2026-12-29","prototype":"2026-12-29"},"dias":[],"ultima":"__proto__"},"rascunhos":{"__proto__":"x","constructor":"y","aula-a.um":"print(1)"}}';
   const r = importarProgresso(texto);
   assert.equal(r.ok, true);
   assert.deepEqual(Object.keys(r.progresso.exercicios), []);
@@ -79,7 +116,10 @@ test('importarProgresso recusa arquivo que não é do site, JSON inválido e arq
   assert.equal(importarProgresso('{"app":"codigo-do-zero"}').ok, false);
   assert.equal(importarProgresso('[1,2,3]').ok, false);
   assert.equal(importarProgresso('null').ok, false);
-  assert.equal(importarProgresso(`{"app":"codigo-do-zero","progresso":{"v":1},"lixo":"${'x'.repeat(LIMITES.tamanhoArquivo)}"}`).ok, false);
+  assert.equal(
+    importarProgresso(`{"app":"codigo-do-zero","progresso":{"v":1},"lixo":"${'x'.repeat(LIMITES.tamanhoArquivo)}"}`).ok,
+    false
+  );
   assert.equal(importarProgresso(12345).ok, false);
   assert.equal(importarProgresso('{"app":"codigo-do-zero","progresso":{"v":99}}').ok, false);
 });
@@ -90,7 +130,10 @@ test('exportar e importar fazem ida e volta sem perder nada', () => {
   p = registrarExercicio(p, 'aula-a.um', true, '2026-12-29');
   p = registrarQuiz(p, 'aula-a', '2026-12-29');
   p = registrarVisita(p, 'aula-b');
-  const texto = exportarProgresso(p, new Date('2026-12-30T12:00:00Z'), { 'aula-a.um': 'print("oi")', 'id inválido': 'x' });
+  const texto = exportarProgresso(p, new Date('2026-12-30T12:00:00Z'), {
+    'aula-a.um': 'print("oi")',
+    'id inválido': 'x',
+  });
   const dados = JSON.parse(texto);
   assert.equal(dados.app, APP);
   assert.deepEqual(Object.keys(dados).sort(), ['app', 'exportadoEm', 'progresso', 'rascunhos']);
@@ -162,8 +205,16 @@ test('juntarProgressos mantém acertos dos dois lados', () => {
 });
 
 test('rascunhos: só ids válidos e texto dentro do limite', () => {
-  assert.deepEqual(validarRascunhos({ 'aula-a.um': 'x = 1', 'livre.editor': '<img src=x onerror=alert(1)>', ruim: 'x', 'a.b': 42, 'c.d': 'y'.repeat(LIMITES.tamanhoRascunho + 1) }),
-    { 'aula-a.um': 'x = 1', 'livre.editor': '<img src=x onerror=alert(1)>' });
+  assert.deepEqual(
+    validarRascunhos({
+      'aula-a.um': 'x = 1',
+      'livre.editor': '<img src=x onerror=alert(1)>',
+      ruim: 'x',
+      'a.b': 42,
+      'c.d': 'y'.repeat(LIMITES.tamanhoRascunho + 1),
+    }),
+    { 'aula-a.um': 'x = 1', 'livre.editor': '<img src=x onerror=alert(1)>' }
+  );
   assert.deepEqual(validarRascunhos(null), {});
   assert.deepEqual(validarRascunhos(['a']), {});
 });
@@ -185,17 +236,35 @@ test('limites: progresso e rascunhos gigantes são cortados, datas inválidas n�
   const p = registrarExercicio(progressoVazio(), 'a.b', true, 'hoje');
   assert.deepEqual([p.exercicios['a.b'], p.dias], [{ ok: true, t: 1, em: null }, []]);
   assert.deepEqual(registrarQuiz(progressoVazio(), 'aula', 'hoje'), progressoVazio());
-  assert.deepEqual(registrarQuiz(registrarQuiz(progressoVazio(), 'aula', '2026-12-29'), 'aula', '2026-12-30').quizzes, { aula: '2026-12-29' }, 'a data do quiz é a da primeira vez');
+  assert.deepEqual(
+    registrarQuiz(registrarQuiz(progressoVazio(), 'aula', '2026-12-29'), 'aula', '2026-12-30').quizzes,
+    { aula: '2026-12-29' },
+    'a data do quiz é a da primeira vez'
+  );
   assert.equal(calcularSequencia(null, '2026-12-30').total, 0);
   assert.equal(calcularSequencia(['2026-12-30'], 'hoje').atual, 0);
 });
 
 test('resumoDoCurso aguenta mapa incompleto; juntarProgressos usa o quiz mais antigo e soma acertos sem data', () => {
   const p = registrarExercicio(progressoVazio(), 'a.b', true, '2026-12-29');
-  const r = resumoDoCurso(p, { modulos: [{ id: 'vazio' }, { id: 'm', aulas: [{ slug: 'sem-exercicio' }, { slug: 'a', exercicios: ['a.b'] }] }] });
-  assert.deepEqual([r.aulasPublicadas, r.aulasConcluidas, r.minutosTotal, r.minutosConcluidos, r.proxima], [2, 1, 0, 0, 'sem-exercicio']);
-  const a = { v: 1, exercicios: { 'a.b': { ok: false, t: 3, em: null } }, quizzes: { q: '2026-12-10', so: '2026-12-01' } };
-  const b = { v: 1, exercicios: { 'a.b': { ok: true, t: 1, em: null } }, quizzes: { q: '2026-12-05' }, ultima: 'aula-b' };
+  const r = resumoDoCurso(p, {
+    modulos: [{ id: 'vazio' }, { id: 'm', aulas: [{ slug: 'sem-exercicio' }, { slug: 'a', exercicios: ['a.b'] }] }],
+  });
+  assert.deepEqual(
+    [r.aulasPublicadas, r.aulasConcluidas, r.minutosTotal, r.minutosConcluidos, r.proxima],
+    [2, 1, 0, 0, 'sem-exercicio']
+  );
+  const a = {
+    v: 1,
+    exercicios: { 'a.b': { ok: false, t: 3, em: null } },
+    quizzes: { q: '2026-12-10', so: '2026-12-01' },
+  };
+  const b = {
+    v: 1,
+    exercicios: { 'a.b': { ok: true, t: 1, em: null } },
+    quizzes: { q: '2026-12-05' },
+    ultima: 'aula-b',
+  };
   const j = juntarProgressos(a, b);
   assert.deepEqual(j.exercicios['a.b'], { ok: true, t: 3, em: null });
   assert.deepEqual(j.quizzes, { q: '2026-12-05', so: '2026-12-01' });

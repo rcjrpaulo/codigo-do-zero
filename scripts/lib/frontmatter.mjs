@@ -21,7 +21,8 @@ function tirarAspas(v) {
 /** @returns {{meta: Record<string, string|string[]>, corpo: string, linhaDoCorpo: number}} */
 export function separarFrontMatter(texto, arquivo = '<texto>') {
   const linhas = String(texto).replace(/\r\n?/g, '\n').split('\n');
-  if (linhas[0].trim() !== '---') throw new ErroDeConteudo(arquivo, 'o arquivo precisa começar com uma linha "---" (front matter)', 1);
+  if (linhas[0].trim() !== '---')
+    throw new ErroDeConteudo(arquivo, 'o arquivo precisa começar com uma linha "---" (front matter)', 1);
   const fim = linhas.indexOf('---', 1);
   if (fim === -1) throw new ErroDeConteudo(arquivo, 'front matter sem a linha "---" de fechamento', 1);
   const meta = Object.create(null);
@@ -41,7 +42,13 @@ export function separarFrontMatter(texto, arquivo = '<texto>') {
     if (!par) throw new ErroDeConteudo(arquivo, `linha de front matter inválida: "${linha}"`, i + 1);
     const [, chave, resto] = par;
     if (chave in meta) throw new ErroDeConteudo(arquivo, `chave repetida no front matter: ${chave}`, i + 1);
-    if (resto.trim() === '') { meta[chave] = []; listaAtual = chave; } else { meta[chave] = tirarAspas(resto); listaAtual = null; }
+    if (resto.trim() === '') {
+      meta[chave] = [];
+      listaAtual = chave;
+    } else {
+      meta[chave] = tirarAspas(resto);
+      listaAtual = null;
+    }
   }
   return { meta: { ...meta }, corpo: linhas.slice(fim + 1).join('\n'), linhaDoCorpo: fim + 2 };
 }
@@ -53,7 +60,11 @@ export function separarFrontMatter(texto, arquivo = '<texto>') {
 export function conferirMeta(meta, esquema, arquivo) {
   const saida = {};
   for (const chave of Object.keys(meta)) {
-    if (!Object.hasOwn(esquema, chave)) throw new ErroDeConteudo(arquivo, `chave desconhecida no front matter: "${chave}" (aceitas: ${Object.keys(esquema).join(', ')})`);
+    if (!Object.hasOwn(esquema, chave))
+      throw new ErroDeConteudo(
+        arquivo,
+        `chave desconhecida no front matter: "${chave}" (aceitas: ${Object.keys(esquema).join(', ')})`
+      );
   }
   for (const [chave, regra] of Object.entries(esquema)) {
     const valor = meta[chave];
@@ -62,12 +73,15 @@ export function conferirMeta(meta, esquema, arquivo) {
       continue;
     }
     if (regra.tipo === 'lista') {
-      if (!Array.isArray(valor)) throw new ErroDeConteudo(arquivo, `"${chave}" precisa ser uma lista (itens em linhas "  - item")`);
-      if (regra.min && valor.length < regra.min) throw new ErroDeConteudo(arquivo, `"${chave}" precisa de pelo menos ${regra.min} item(ns)`);
+      if (!Array.isArray(valor))
+        throw new ErroDeConteudo(arquivo, `"${chave}" precisa ser uma lista (itens em linhas "  - item")`);
+      if (regra.min && valor.length < regra.min)
+        throw new ErroDeConteudo(arquivo, `"${chave}" precisa de pelo menos ${regra.min} item(ns)`);
       saida[chave] = valor;
       continue;
     }
-    if (Array.isArray(valor)) throw new ErroDeConteudo(arquivo, `"${chave}" precisa ser um valor simples, não uma lista`);
+    if (Array.isArray(valor))
+      throw new ErroDeConteudo(arquivo, `"${chave}" precisa ser um valor simples, não uma lista`);
     if (regra.tipo === 'inteiro') {
       if (!/^\d+$/.test(valor)) throw new ErroDeConteudo(arquivo, `"${chave}" precisa ser um número inteiro`);
       const n = Number(valor);
@@ -76,16 +90,20 @@ export function conferirMeta(meta, esquema, arquivo) {
       }
       saida[chave] = n;
     } else if (regra.tipo === 'opcoes') {
-      if (!regra.opcoes.includes(valor)) throw new ErroDeConteudo(arquivo, `"${chave}" precisa ser um destes: ${regra.opcoes.join(', ')}`);
+      if (!regra.opcoes.includes(valor))
+        throw new ErroDeConteudo(arquivo, `"${chave}" precisa ser um destes: ${regra.opcoes.join(', ')}`);
       saida[chave] = valor;
     } else if (regra.tipo === 'data') {
       const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor);
       const dt = d ? new Date(Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3]))) : null;
-      if (!dt || dt.getUTCMonth() !== Number(d[2]) - 1 || dt.getUTCDate() !== Number(d[3])) throw new ErroDeConteudo(arquivo, `"${chave}" precisa ser uma data válida no formato AAAA-MM-DD`);
+      if (!dt || dt.getUTCMonth() !== Number(d[2]) - 1 || dt.getUTCDate() !== Number(d[3]))
+        throw new ErroDeConteudo(arquivo, `"${chave}" precisa ser uma data válida no formato AAAA-MM-DD`);
       saida[chave] = valor;
     } else {
-      if (regra.max && valor.length > regra.max) throw new ErroDeConteudo(arquivo, `"${chave}" tem ${valor.length} caracteres; o máximo é ${regra.max}`);
-      if (regra.min && valor.length < regra.min) throw new ErroDeConteudo(arquivo, `"${chave}" tem ${valor.length} caracteres; o mínimo é ${regra.min}`);
+      if (regra.max && valor.length > regra.max)
+        throw new ErroDeConteudo(arquivo, `"${chave}" tem ${valor.length} caracteres; o máximo é ${regra.max}`);
+      if (regra.min && valor.length < regra.min)
+        throw new ErroDeConteudo(arquivo, `"${chave}" tem ${valor.length} caracteres; o mínimo é ${regra.min}`);
       saida[chave] = valor;
     }
   }

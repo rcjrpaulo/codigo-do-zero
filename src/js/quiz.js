@@ -26,17 +26,26 @@ export function iniciar() {
         const marcada = pergunta.querySelector('input[type="radio"]:checked');
         retorno.hidden = false;
         pergunta.classList.remove('certa', 'errada');
-        if (!marcada) { retorno.textContent = 'Escolha uma das opções.'; return; }
+        if (!marcada) {
+          retorno.textContent = 'Escolha uma das opções.';
+          return;
+        }
         if (Number(marcada.value) === certa) {
           pergunta.classList.add('certa');
           retorno.textContent = 'Certo!';
           // A explicação já veio pronta (e escapada) do build, dentro do <details>.
-          if (resposta) { resposta.hidden = false; resposta.open = true; }
+          if (resposta) {
+            resposta.hidden = false;
+            resposta.open = true;
+          }
           certas.add(i);
         } else {
           pergunta.classList.add('errada');
           retorno.textContent = 'Ainda não. Releia a pergunta e tente outra opção.';
-          if (resposta) { resposta.open = false; resposta.hidden = true; }
+          if (resposta) {
+            resposta.open = false;
+            resposta.hidden = true;
+          }
           certas.delete(i);
         }
         if (certas.size === perguntas.length) {

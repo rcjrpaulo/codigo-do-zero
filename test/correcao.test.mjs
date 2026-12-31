@@ -1,6 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizarSaida, simplificar, linhasDeEntrada, montarPedido, avaliarTeste, arquivosParaRodar, eventosParaTexto, LIMITE_CODIGO, LIMITE_ENTRADAS } from '../src/js/nucleo/correcao.js';
+import {
+  normalizarSaida,
+  simplificar,
+  linhasDeEntrada,
+  montarPedido,
+  avaliarTeste,
+  arquivosParaRodar,
+  eventosParaTexto,
+  LIMITE_CODIGO,
+  LIMITE_ENTRADAS,
+} from '../src/js/nucleo/correcao.js';
 import { explicarErro, PAGINAS_DE_ERRO } from '../src/js/nucleo/erros-python.js';
 
 const ok = (saida, extra = {}) => ({ saida, eventos: [], erro: null, chamada: null, arquivos: {}, ...extra });
@@ -19,7 +29,13 @@ test('linhasDeEntrada: uma entrada por linha, linha vazia no meio conta, limite 
 });
 
 test('montarPedido limita o tamanho do código e não repassa campos estranhos', () => {
-  const p = montarPedido('x'.repeat(LIMITE_CODIGO + 50), { entrada: ['1'], semente: 7, chamada: 'f(1)', esperado: '2', lixo: '<script>' });
+  const p = montarPedido('x'.repeat(LIMITE_CODIGO + 50), {
+    entrada: ['1'],
+    semente: 7,
+    chamada: 'f(1)',
+    esperado: '2',
+    lixo: '<script>',
+  });
   assert.equal(p.codigo.length, LIMITE_CODIGO);
   assert.deepEqual(Object.keys(p).sort(), ['chamada', 'codigo', 'entradas', 'esperado', 'semente']);
 });
@@ -48,7 +64,10 @@ test('erro, tempo esgotado e saída cortada reprovam o teste', () => {
   const teste = { saida: 'x' };
   assert.equal(avaliarTeste(teste, { tempoEsgotado: true }).motivo, 'tempo');
   assert.equal(avaliarTeste(teste, ok('x', { saida_cortada: true })).motivo, 'saida-grande');
-  const r = avaliarTeste(teste, ok('x', { erro: { tipo: 'NameError', mensagem: "name 'y' is not defined", fase: 'programa' } }));
+  const r = avaliarTeste(
+    teste,
+    ok('x', { erro: { tipo: 'NameError', mensagem: "name 'y' is not defined", fase: 'programa' } })
+  );
   assert.equal(r.passou, false);
   assert.equal(r.motivo, 'erro');
   assert.equal(avaliarTeste(teste, null).passou, false);
@@ -60,7 +79,10 @@ test('teste de função: compara o retorno e explica o None', () => {
   const r = avaliarTeste(teste, ok('8\n', { chamada: { iguais: false, retorno: 'None', esperado: '8' } }));
   assert.equal(r.passou, false);
   assert.match(r.mensagem, /return/);
-  const semFuncao = avaliarTeste(teste, ok('', { erro: { tipo: 'NameError', mensagem: "name 'dobro' is not defined", fase: 'chamada' } }));
+  const semFuncao = avaliarTeste(
+    teste,
+    ok('', { erro: { tipo: 'NameError', mensagem: "name 'dobro' is not defined", fase: 'chamada' } })
+  );
   assert.match(semFuncao.mensagem, /"dobro"/);
 });
 
@@ -72,7 +94,14 @@ test('teste de arquivo: confere existência e conteúdo', () => {
 });
 
 test('eventosParaTexto junta a conversa do programa como texto puro', () => {
-  assert.equal(eventosParaTexto([['pergunta', 'Nome: '], ['entrada', 'Ana\n'], ['saida', 'Oi, Ana\n']]), 'Nome: Ana\nOi, Ana\n');
+  assert.equal(
+    eventosParaTexto([
+      ['pergunta', 'Nome: '],
+      ['entrada', 'Ana\n'],
+      ['saida', 'Oi, Ana\n'],
+    ]),
+    'Nome: Ana\nOi, Ana\n'
+  );
   assert.equal(eventosParaTexto(null), '');
 });
 
@@ -80,7 +109,7 @@ test('explicarErro traduz os erros mais comuns e aponta a página certa', () => 
   const casos = [
     ['NameError', "name 'idade' is not defined", /idade/],
     ['SyntaxError', "'(' was never closed", /fechar/i],
-    ['IndentationError', 'expected an indented block after \'if\' statement on line 1', /recuo|espaços|indenta/i],
+    ['IndentationError', "expected an indented block after 'if' statement on line 1", /recuo|espaços|indenta/i],
     ['TypeError', 'can only concatenate str (not "int") to str', /texto|str/i],
     ['ValueError', "invalid literal for int() with base 10: 'abc'", /abc|número/i],
     ['ZeroDivisionError', 'division by zero', /zero/i],
@@ -116,14 +145,18 @@ test('arquivos do botão Rodar: os do primeiro teste que traz arquivo, em cópia
 });
 
 test('mensagens da correção para casos raros', () => {
-  const erro = (extra) => ok('', { erro: { tipo: 'NameError', fase: 'chamada', ...extra } });
+  const erro = extra => ok('', { erro: { tipo: 'NameError', fase: 'chamada', ...extra } });
   const teste = { chamada: 'f()', esperado: '8' };
   assert.match(avaliarTeste(teste, erro({})).mensagem, /não encontrou no seu código o nome pedido/);
   assert.match(avaliarTeste(teste, erro({ tipo: 'TypeError' })).mensagem, /deu erro quando o teste usou/);
   const semRetorno = avaliarTeste(teste, ok('', { chamada: null }));
   assert.deepEqual([semRetorno.passou, semRetorno.esperado], [false, '8']);
   assert.match(avaliarTeste({ arquivosEsperados: { 'a.txt': '1' } }, { saida: '', erro: null }).mensagem, /não existe/);
-  assert.equal(avaliarTeste({ saida: 'a\n\nb', modo: 'contem' }, ok('a\nb')).passou, true, 'linha vazia no esperado não conta');
+  assert.equal(
+    avaliarTeste({ saida: 'a\n\nb', modo: 'contem' }, ok('a\nb')).passou,
+    true,
+    'linha vazia no esperado não conta'
+  );
   assert.match(avaliarTeste({ saida: 'a', modo: 'contem' }, ok('b')).mensagem, /precisa conter/);
   assert.match(avaliarTeste({ saida: 'a' }, ok('b')).mensagem, /ficou diferente/);
 });

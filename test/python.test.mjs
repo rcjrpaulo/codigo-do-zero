@@ -13,7 +13,11 @@ test('print vira saída; input lê do campo Entradas e a pergunta não entra na 
   const r = await rodar('nome = input("Seu nome: ")\nprint("Oi,", nome)', { entradas: ['Ana'] });
   assert.equal(r.erro, null);
   assert.equal(r.saida, 'Oi, Ana\n');
-  assert.deepEqual(r.eventos, [['pergunta', 'Seu nome: '], ['entrada', 'Ana\n'], ['saida', 'Oi, Ana\n']]);
+  assert.deepEqual(r.eventos, [
+    ['pergunta', 'Seu nome: '],
+    ['entrada', 'Ana\n'],
+    ['saida', 'Oi, Ana\n'],
+  ]);
 });
 
 test('input sem entrada disponível dá EOFError explicado em português', async () => {
@@ -47,7 +51,10 @@ test('teste por chamada compara valor e tipo', async () => {
   assert.equal(errado.chamada.retorno, 'None');
   const texto = await rodar('def dobro(n):\n    return str(n * 2)\n', { chamada: 'dobro(4)', esperado: '8' });
   assert.equal(texto.chamada.iguais, false);
-  const real = await rodar('def media(a, b):\n    return (a + b) / 2\n', { chamada: 'media(0.1, 0.2)', esperado: '0.15' });
+  const real = await rodar('def media(a, b):\n    return (a + b) / 2\n', {
+    chamada: 'media(0.1, 0.2)',
+    esperado: '0.15',
+  });
   assert.equal(real.chamada.iguais, true);
   const falta = await rodar('x = 1', { chamada: 'dobro(4)', esperado: '8' });
   assert.equal(falta.erro.tipo, 'NameError');
@@ -74,7 +81,10 @@ test('uma execução não vaza variáveis nem arquivos para a seguinte', async (
 });
 
 test('arquivos de teste: o programa lê o que o teste fornece e o teste lê o que o programa grava', async () => {
-  const r = await rodar('with open("nomes.txt") as f:\n    linhas = f.read().split()\nwith open("total.txt", "w") as f:\n    f.write(str(len(linhas)))', { arquivos: { 'nomes.txt': 'Ana\nBia\nCaio\n' }, arquivosEsperados: ['total.txt', 'nao-existe.txt'] });
+  const r = await rodar(
+    'with open("nomes.txt") as f:\n    linhas = f.read().split()\nwith open("total.txt", "w") as f:\n    f.write(str(len(linhas)))',
+    { arquivos: { 'nomes.txt': 'Ana\nBia\nCaio\n' }, arquivosEsperados: ['total.txt', 'nao-existe.txt'] }
+  );
   assert.equal(r.erro, null);
   assert.equal(r.arquivos['total.txt'], '3');
   assert.equal(r.arquivos['nao-existe.txt'], null);
@@ -161,13 +171,16 @@ test('erros reais do Python desta versão caem na explicação certa', async () 
   for (const [codigo, titulo] of casos) {
     const { erro } = await rodar(codigo);
     const obtido = erro ? explicarErro(erro) : { titulo: '(não deu erro)', dicas: [] };
-    if (obtido.titulo !== titulo) errados.push(`${JSON.stringify(codigo)} [${erro?.tipo}: ${erro?.mensagem}] -> ${obtido.titulo} (esperado: ${titulo})`);
+    if (obtido.titulo !== titulo)
+      errados.push(
+        `${JSON.stringify(codigo)} [${erro?.tipo}: ${erro?.mensagem}] -> ${obtido.titulo} (esperado: ${titulo})`
+      );
   }
   assert.deepEqual(errados, []);
 });
 
 test('dicas usam a sugestão do próprio Python e reconhecem entrada vazia', async () => {
-  const dicas = async (codigo) => explicarErro((await rodar(codigo)).erro).dicas.join(' ');
+  const dicas = async codigo => explicarErro((await rodar(codigo)).erro).dicas.join(' ');
   assert.match(await dicas('nome = 1\nprint(nme)'), /quis escrever "nome"/);
   assert.match(await dicas('"a".uper()'), /quis escrever "upper"/);
   assert.ok(!/quis escrever/.test(await dicas('(5).xyz')), 'sem nome parecido, sem palpite');

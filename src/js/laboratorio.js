@@ -29,7 +29,10 @@ function blocoDoErro(erro) {
   const e = explicarErro(erro);
   const caixa = el('div', 'erro-explicado');
   const titulo = el('p', 'erro-titulo', e.titulo);
-  if (e.linha) { titulo.append(' '); titulo.append(el('span', 'erro-linha', `linha ${e.linha}`)); }
+  if (e.linha) {
+    titulo.append(' ');
+    titulo.append(el('span', 'erro-linha', `linha ${e.linha}`));
+  }
   caixa.append(titulo, el('p', '', e.explicacao));
   if (e.dicas.length) {
     const ul = el('ul');
@@ -59,20 +62,32 @@ function criarPainel() {
   let cortou = false;
   return {
     el: raiz,
-    limpar() { pre.textContent = ''; extra.textContent = ''; total = 0; cortou = false; pre.hidden = false; },
+    limpar() {
+      pre.textContent = '';
+      extra.textContent = '';
+      total = 0;
+      cortou = false;
+      pre.hidden = false;
+    },
     evento(tipo, texto) {
       if (cortou) return;
       total += texto.length;
-      if (total > LIMITE_TELA) { cortou = true; return; }
+      if (total > LIMITE_TELA) {
+        cortou = true;
+        return;
+      }
       if (tipo === 'saida' || tipo === 'pergunta') {
         const ultimo = pre.lastChild;
-        if (ultimo && ultimo.nodeType === Node.TEXT_NODE) ultimo.appendData(texto); else pre.append(document.createTextNode(texto));
+        if (ultimo && ultimo.nodeType === Node.TEXT_NODE) ultimo.appendData(texto);
+        else pre.append(document.createTextNode(texto));
       } else {
         pre.append(el('span', tipo === 'entrada' ? 'digitado' : 'aviso-saida', texto));
       }
       pre.scrollTop = pre.scrollHeight;
     },
-    aviso(texto, classe = 'saida-aviso') { extra.append(el('p', classe, texto)); },
+    aviso(texto, classe = 'saida-aviso') {
+      extra.append(el('p', classe, texto));
+    },
     erro(erro) {
       const cru = el('pre', 'saida saida-erro', erro.texto || `${erro.tipo}: ${erro.mensagem}`);
       cru.tabIndex = 0;
@@ -80,11 +95,16 @@ function criarPainel() {
       extra.append(cru, caixa);
       return linha;
     },
-    vazio() { if (!pre.textContent) { pre.hidden = true; extra.prepend(el('p', 'saida-vazia', '(este programa não mostrou nada na tela)')); } },
+    vazio() {
+      if (!pre.textContent) {
+        pre.hidden = true;
+        extra.prepend(el('p', 'saida-vazia', '(este programa não mostrou nada na tela)'));
+      }
+    },
   };
 }
 
-const usaInput = (codigo) => /\binput\s*\(/.test(codigo);
+const usaInput = codigo => /\binput\s*\(/.test(codigo);
 
 /**
  * Monta a bancada dentro de `lab`.
@@ -153,7 +173,8 @@ function criarBancada(lab, op) {
         codigoAtual = valor;
         bRestaurar.hidden = valor === original;
         if (op.rascunho) {
-          if (valor === original) removerRascunho(op.rascunho); else gravarRascunho(op.rascunho, valor);
+          if (valor === original) removerRascunho(op.rascunho);
+          else gravarRascunho(op.rascunho, valor);
         }
         if (usaInput(valor)) campoEntradas.hidden = false;
       },
@@ -177,23 +198,38 @@ function criarBancada(lab, op) {
     lab.classList.toggle('lab-rodando', rodando);
   }
 
-  const tirarOuvinte = aoMudarEstado((e) => {
+  const tirarOuvinte = aoMudarEstado(e => {
     if (!lab.classList.contains('lab-rodando')) return;
-    if (e === 'carregando') estado.textContent = `Preparando o Python… Na primeira vez o navegador baixa cerca de ${dados.tamanhoPython || 'alguns'} MB. Depois fica guardado.`;
+    if (e === 'carregando')
+      estado.textContent = `Preparando o Python… Na primeira vez o navegador baixa cerca de ${dados.tamanhoPython || 'alguns'} MB. Depois fica guardado.`;
     else if (e === 'rodando') estado.textContent = 'Rodando…';
   });
   void tirarOuvinte;
 
   function codigoValido() {
-    if (codigoAtual.length > LIMITE_CODIGO) { estado.textContent = 'O código ficou grande demais para rodar aqui.'; return false; }
-    if (ocupado()) { estado.textContent = 'Outro código está rodando nesta página. Espere terminar ou toque em Parar nele.'; return false; }
+    if (codigoAtual.length > LIMITE_CODIGO) {
+      estado.textContent = 'O código ficou grande demais para rodar aqui.';
+      return false;
+    }
+    if (ocupado()) {
+      estado.textContent = 'Outro código está rodando nesta página. Espere terminar ou toque em Parar nele.';
+      return false;
+    }
     return true;
   }
 
   function mostrarFalha(r) {
-    if (r.tempoEsgotado) painel.aviso(`O programa passou de ${LIMITE_RODAR_MS / 1000} segundos e foi interrompido. Se existe um while, confira se a condição dele deixa de ser verdadeira em algum momento.`, 'saida-aviso saida-tempo');
+    if (r.tempoEsgotado)
+      painel.aviso(
+        `O programa passou de ${LIMITE_RODAR_MS / 1000} segundos e foi interrompido. Se existe um while, confira se a condição dele deixa de ser verdadeira em algum momento.`,
+        'saida-aviso saida-tempo'
+      );
     else if (r.interrompido) painel.aviso('Programa interrompido por você.', 'saida-aviso');
-    else if (r.falha) painel.aviso('Não foi possível carregar o Python. Confira sua conexão e tente de novo. Se o problema continuar, o navegador pode ser antigo demais para rodar WebAssembly.', 'saida-aviso saida-tempo');
+    else if (r.falha)
+      painel.aviso(
+        'Não foi possível carregar o Python. Confira sua conexão e tente de novo. Se o problema continuar, o navegador pode ser antigo demais para rodar WebAssembly.',
+        'saida-aviso saida-tempo'
+      );
   }
 
   async function executar() {
@@ -210,8 +246,15 @@ function criarBancada(lab, op) {
     const r = await rodar(pedido, { aoEvento: (t, s) => painel.evento(t, s) });
     travar(false);
     estado.textContent = '';
-    if (r.tempoEsgotado || r.interrompido || r.falha) { mostrarFalha(r); return; }
-    if (r.saida_cortada) painel.aviso('O programa mostrou texto demais e foi interrompido. Confira se algum laço não está repetindo sem parar.', 'saida-aviso saida-tempo');
+    if (r.tempoEsgotado || r.interrompido || r.falha) {
+      mostrarFalha(r);
+      return;
+    }
+    if (r.saida_cortada)
+      painel.aviso(
+        'O programa mostrou texto demais e foi interrompido. Confira se algum laço não está repetindo sem parar.',
+        'saida-aviso saida-tempo'
+      );
     if (r.erro) {
       const linha = painel.erro(r.erro);
       if (editor && linha) editor.marcarLinha(linha);
@@ -224,7 +267,11 @@ function criarBancada(lab, op) {
   function itemDeTeste(teste, r, v, abrir) {
     const li = el('li', v.passou ? 'teste-ok' : 'teste-falhou');
     const cab = el('p', 'teste-cabecalho');
-    cab.append(el('span', 'teste-marca', v.passou ? 'Passou' : (r && r.naoRodou ? 'Não rodou' : 'Não passou')), ' ', el('span', 'teste-nome', teste.nome));
+    cab.append(
+      el('span', 'teste-marca', v.passou ? 'Passou' : r && r.naoRodou ? 'Não rodou' : 'Não passou'),
+      ' ',
+      el('span', 'teste-nome', teste.nome)
+    );
     li.append(cab);
     if (v.passou || (r && r.naoRodou)) return li;
     li.append(el('p', 'teste-mensagem', v.mensagem));
@@ -232,7 +279,13 @@ function criarBancada(lab, op) {
     det.open = abrir;
     det.append(el('summary', '', 'Ver detalhes'));
     const dl = el('dl');
-    const par = (termo, texto) => { const pre = el('pre', 'saida', texto); pre.tabIndex = 0; const dd = el('dd'); dd.append(pre); dl.append(el('dt', '', termo), dd); };
+    const par = (termo, texto) => {
+      const pre = el('pre', 'saida', texto);
+      pre.tabIndex = 0;
+      const dd = el('dd');
+      dd.append(pre);
+      dl.append(el('dt', '', termo), dd);
+    };
     if (teste.entrada && teste.entrada.length) par('Entradas usadas', teste.entrada.join('\n'));
     if (v.esperado !== undefined) par('Esperado', v.esperado === '' ? '(nada)' : v.esperado);
     if (v.obtido !== undefined) par('Seu programa mostrou', v.obtido === '' ? '(nada)' : v.obtido);
@@ -257,25 +310,29 @@ function criarBancada(lab, op) {
     if (editor) editor.marcarLinha(0);
     travar(true);
     estado.textContent = pythonCarregado() ? 'Corrigindo…' : 'Preparando o Python…';
-    const resultados = await testar(testes.map((t) => montarPedido(codigoAtual, t)));
+    const resultados = await testar(testes.map(t => montarPedido(codigoAtual, t)));
     travar(false);
     estado.textContent = '';
     if (resultados[0] && resultados[0].falha) {
-      resultado.append(el('p', 'saida-aviso saida-tempo', 'Não foi possível carregar o Python. Confira sua conexão e tente de novo.'));
+      resultado.append(
+        el('p', 'saida-aviso saida-tempo', 'Não foi possível carregar o Python. Confira sua conexão e tente de novo.')
+      );
       return;
     }
-    const interrompido = resultados.some((r) => r && r.interrompido);
+    const interrompido = resultados.some(r => r && r.interrompido);
     const vereditos = testes.map((t, i) => {
       const r = resultados[i];
       if (r && r.naoRodou) return { passou: false, motivo: 'nao-rodou', mensagem: '' };
       if (r && r.interrompido) return { passou: false, motivo: 'tempo', mensagem: 'Você interrompeu a correção.' };
       return avaliarTeste(t, r);
     });
-    const passou = vereditos.filter((v) => v.passou).length;
+    const passou = vereditos.filter(v => v.passou).length;
     const tudo = passou === testes.length;
     const resumo = el('p', tudo ? 'resumo-testes resumo-ok' : 'resumo-testes resumo-falhou');
     resumo.textContent = tudo
-      ? (testes.length === 1 ? 'Muito bem! Seu código passou no teste.' : `Muito bem! Seu código passou nos ${testes.length} testes.`)
+      ? testes.length === 1
+        ? 'Muito bem! Seu código passou no teste.'
+        : `Muito bem! Seu código passou nos ${testes.length} testes.`
       : `Ainda não. Seu código passou em ${passou} de ${testes.length} ${testes.length === 1 ? 'teste' : 'testes'}.`;
     const lista = el('ol', 'lista-testes');
     let abriu = false;
@@ -323,7 +380,14 @@ function montarExemplo(lab) {
 function montarLivre(lab) {
   const pre = lab.querySelector('pre.codigo');
   if (!pre) return;
-  criarBancada(lab, { codigo: pre.textContent, entradas: 'Ana', editavel: true, rascunho: 'livre.editor', mostrarEntradas: true, minLinhas: 10 });
+  criarBancada(lab, {
+    codigo: pre.textContent,
+    entradas: 'Ana',
+    editavel: true,
+    rascunho: 'livre.editor',
+    mostrarEntradas: true,
+    minLinhas: 10,
+  });
 }
 
 function lerDados(secao) {
@@ -345,13 +409,15 @@ function montarExercicio(lab) {
   if (!d) return;
   const rotulo = lab.querySelector('.rotulo-codigo');
   if (rotulo) rotulo.textContent = 'Seu código';
-  const primeiraEntrada = (d.testes.find((t) => t.entrada && t.entrada.length) || { entrada: [] }).entrada.join('\n');
+  const primeiraEntrada = (d.testes.find(t => t.entrada && t.entrada.length) || { entrada: [] }).entrada.join('\n');
 
   // Dicas progressivas: a próxima só aparece depois de abrir a anterior.
   const dicas = [...secao.querySelectorAll('details.dica')];
   dicas.forEach((dica, i) => {
     if (i > 0) dica.hidden = true;
-    dica.addEventListener('toggle', () => { if (dica.open && dicas[i + 1]) dicas[i + 1].hidden = false; });
+    dica.addEventListener('toggle', () => {
+      if (dica.open && dicas[i + 1]) dicas[i + 1].hidden = false;
+    });
   });
 
   // Solução: liberada depois da primeira tentativa (nas páginas de exercício resolvido ela é livre).
@@ -367,8 +433,10 @@ function montarExercicio(lab) {
       solucao.addEventListener('toggle', () => {
         if (solucao.open && !tentou()) {
           solucao.open = false;
-          avisoSolucao.textContent = 'Tente pelo menos uma vez com o botão Verificar. Depois disso a solução fica liberada.';
-        } else if (solucao.open) { // fechar pelo bloqueio acima também dispara "toggle": o aviso precisa continuar na tela
+          avisoSolucao.textContent =
+            'Tente pelo menos uma vez com o botão Verificar. Depois disso a solução fica liberada.';
+        } else if (solucao.open) {
+          // fechar pelo bloqueio acima também dispara "toggle": o aviso precisa continuar na tela
           avisoSolucao.textContent = '';
         }
       });
@@ -402,9 +470,19 @@ function montarExercicio(lab) {
           const proximo = secao.nextElementSibling;
           const p = el('p', 'proximo-passo');
           const a = el('a', 'botao botao-leve');
-          if (proximo && proximo.matches('[data-exercicio]')) { a.textContent = 'Ir para o próximo exercício'; a.href = `#${proximo.id}`; }
-          else if (proximo && proximo.matches('.quiz')) { a.textContent = 'Ir para o mini-quiz'; a.href = '#quiz-titulo'; }
-          else { a.textContent = 'Ver a solução comentada'; a.href = `#${secao.id}`; a.addEventListener('click', () => { if (solucao) solucao.open = true; }); }
+          if (proximo && proximo.matches('[data-exercicio]')) {
+            a.textContent = 'Ir para o próximo exercício';
+            a.href = `#${proximo.id}`;
+          } else if (proximo && proximo.matches('.quiz')) {
+            a.textContent = 'Ir para o mini-quiz';
+            a.href = '#quiz-titulo';
+          } else {
+            a.textContent = 'Ver a solução comentada';
+            a.href = `#${secao.id}`;
+            a.addEventListener('click', () => {
+              if (solucao) solucao.open = true;
+            });
+          }
           p.append(a);
           caixa.append(p);
         } else if (dicas.length && !dicas[0].open) {

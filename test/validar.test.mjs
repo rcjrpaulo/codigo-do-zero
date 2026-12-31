@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { rodarScript, gravarConteudo } from './apoio/mini-site.mjs';
 
 test('validar: exemplo sem fim, saída demais, erro trocado, filtro e glossário', () => {
-  const guia = '---\ntitulo: Ruim\ndescricao: Um guia usado apenas pelos testes automáticos do validador de conteúdo do site.\nresumo: Guia.\nordem: 3\natualizado: 2026-12-30\n---\n\nTexto.\n\n```python\nwhile True: pass\n```\n\n```python\nwhile True: print("x" * 999)\n```\n\n```python erro=TypeError\nprint(y)\n```\n';
+  const guia =
+    '---\ntitulo: Ruim\ndescricao: Um guia usado apenas pelos testes automáticos do validador de conteúdo do site.\nresumo: Guia.\nordem: 3\natualizado: 2026-12-30\n---\n\nTexto.\n\n```python\nwhile True: pass\n```\n\n```python\nwhile True: print("x" * 999)\n```\n\n```python erro=TypeError\nprint(y)\n```\n';
   const CONTEUDO = gravarConteudo('validar', { 'guias/ruim.md': guia, 'exercicios/outro-facil.md': null });
   const ruim = rodarScript('validar.mjs', { CONTEUDO }, ['guias/ruim']);
   assert.equal(ruim.codigo, 1);
@@ -22,8 +23,18 @@ test('validar: exemplo sem fim, saída demais, erro trocado, filtro e glossário
 });
 
 test('validar: mostra erro do programa e valor esperado quando a solução de referência falha', () => {
-  const ruim = (codigo) => `---\ntitulo: Outro fácil\ndescricao: Página usada só pelos testes automáticos do site, sobre outro exercício.\nassunto: condicoes\nnivel: facil\n---\n\nMostre 8.\n\n:::dica\nUm.\n:::dica\nDois.\n:::solucao\n\`\`\`python\n${codigo}\n\`\`\`\nExplicação.\n:::teste T\n\`\`\`saida\n8\n\`\`\`\n`;
-  const r = rodarScript('validar.mjs', { CONTEUDO: gravarConteudo('validar-solucao', { 'exercicios/outro-facil.md': ruim('print(8 / 0)'), 'exercicios/facil-extra.md': ruim('print(9)').replace('Outro fácil', 'Fácil extra') }) }, ['facil']);
+  const ruim = codigo =>
+    `---\ntitulo: Outro fácil\ndescricao: Página usada só pelos testes automáticos do site, sobre outro exercício.\nassunto: condicoes\nnivel: facil\n---\n\nMostre 8.\n\n:::dica\nUm.\n:::dica\nDois.\n:::solucao\n\`\`\`python\n${codigo}\n\`\`\`\nExplicação.\n:::teste T\n\`\`\`saida\n8\n\`\`\`\n`;
+  const r = rodarScript(
+    'validar.mjs',
+    {
+      CONTEUDO: gravarConteudo('validar-solucao', {
+        'exercicios/outro-facil.md': ruim('print(8 / 0)'),
+        'exercicios/facil-extra.md': ruim('print(9)').replace('Outro fácil', 'Fácil extra'),
+      }),
+    },
+    ['facil']
+  );
   assert.equal(r.codigo, 1);
   assert.match(r.texto, /ZeroDivisionError: division by zero/);
   assert.match(r.texto, /--- esperado ---\n8\n--- obtido ---\n9/);

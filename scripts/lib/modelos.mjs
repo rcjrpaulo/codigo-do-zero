@@ -20,20 +20,28 @@ const MENU = [
 export function criarModelos(site) {
   const { config, versao, saidas } = site;
   const base = config.basePath;
-  const url = (caminho) => `${base}${caminho}`;
-  const abs = (caminho) => `${config.baseUrl}${caminho}`;
-  const ativo = (caminho) => `${base}/assets/v-${versao}/${caminho}`;
+  const url = caminho => `${base}${caminho}`;
+  const abs = caminho => `${config.baseUrl}${caminho}`;
+  const ativo = caminho => `${base}/assets/v-${versao}/${caminho}`;
 
   // ---------- blocos de código ----------
   function saidaEstatica(r) {
     if (!r) return '';
     let html = '';
-    const corpo = (r.eventos || []).map(([tipo, t]) => (tipo === 'entrada' ? `<span class="digitado">${esc(t)}</span>` : tipo === 'aviso' ? `<span class="aviso-saida">${esc(t)}</span>` : esc(t))).join('');
+    const corpo = (r.eventos || [])
+      .map(([tipo, t]) =>
+        tipo === 'entrada'
+          ? `<span class="digitado">${esc(t)}</span>`
+          : tipo === 'aviso'
+            ? `<span class="aviso-saida">${esc(t)}</span>`
+            : esc(t)
+      )
+      .join('');
     if (corpo) html += `<pre class="saida">${corpo}</pre>`;
     if (r.erro) {
       const e = explicarErro(r.erro);
       html += `<pre class="saida saida-erro">${esc(r.erro.texto)}</pre>`;
-      html += `<div class="erro-explicado"><p class="erro-titulo">${esc(e.titulo)}${e.linha ? ` <span class="erro-linha">linha ${e.linha}</span>` : ''}</p><p>${esc(e.explicacao)}</p>${e.dicas.length ? `<ul>${e.dicas.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}${e.pagina && site.errosPublicados.has(e.pagina) ? `<p><a href="${esc(url(`/erros-do-python/${e.pagina}/`))}">Entenda o ${esc(e.tipo)}</a></p>` : ''}</div>`;
+      html += `<div class="erro-explicado"><p class="erro-titulo">${esc(e.titulo)}${e.linha ? ` <span class="erro-linha">linha ${e.linha}</span>` : ''}</p><p>${esc(e.explicacao)}</p>${e.dicas.length ? `<ul>${e.dicas.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}${e.pagina && site.errosPublicados.has(e.pagina) ? `<p><a href="${esc(url(`/erros-do-python/${e.pagina}/`))}">Entenda o ${esc(e.tipo)}</a></p>` : ''}</div>`;
     }
     if (!html) html = '<p class="saida-vazia">(este programa não mostra nada na tela)</p>';
     return `<div class="lab-saida" data-estatica><p class="rotulo-saida">Saída</p>${html}</div>`;
@@ -42,7 +50,8 @@ export function criarModelos(site) {
   function codigoHtml(info, texto) {
     const op = lerInfoPython(info);
     if (!op) {
-      if (info.trim() === 'saida') return `<figure class="quadro-saida"><figcaption>Saída esperada</figcaption><pre class="saida">${esc(texto)}</pre></figure>\n`;
+      if (info.trim() === 'saida')
+        return `<figure class="quadro-saida"><figcaption>Saída esperada</figcaption><pre class="saida">${esc(texto)}</pre></figure>\n`;
       return `<pre class="codigo codigo-puro"><code>${esc(texto)}</code></pre>\n`;
     }
     const pre = `<pre class="codigo" tabindex="0"><code class="py">${realcarPython(texto)}</code></pre>`;
@@ -50,36 +59,52 @@ export function criarModelos(site) {
     site.usouPython = true;
     const r = saidas.get(chaveDoExemplo(texto, op.entradas));
     const attrs = [
-      'class="lab"', 'data-lab="exemplo"',
+      'class="lab"',
+      'data-lab="exemplo"',
       op.entradas.length ? `data-entradas="${esc(op.entradas.join('\n'))}"` : '',
-    ].filter(Boolean).join(' ');
+    ]
+      .filter(Boolean)
+      .join(' ');
     return `<div ${attrs}>${pre}${saidaEstatica(r)}</div>\n`;
   }
 
   function md(blocos, extra = {}) {
     return markdownDeBlocos(blocos, { base, codigo: codigoHtml, ...extra });
   }
-  const mdInline = (texto) => inline(texto, { base });
+  const mdInline = texto => inline(texto, { base });
 
   // ---------- exercício ----------
   function testeHtml(t) {
     const partes = [];
-    for (const [nome, conteudo] of Object.entries(t.arquivos)) partes.push(`<dt>Arquivo <code>${esc(nome)}</code></dt><dd><pre class="saida">${esc(conteudo)}</pre></dd>`);
-    if (t.entrada.length) partes.push(`<dt>Entradas</dt><dd><pre class="saida">${esc(t.entrada.join('\n'))}</pre></dd>`);
-    if (t.saida !== undefined) partes.push(`<dt>${t.modo === 'contem' ? 'A saída precisa conter' : 'Saída esperada'}</dt><dd><pre class="saida">${esc(t.saida)}</pre></dd>`);
-    if (t.chamada !== undefined) partes.push(`<dt>Depois de rodar o seu código</dt><dd><code>${esc(t.chamada)}</code> precisa valer <code>${esc(t.esperado)}</code></dd>`);
-    for (const [nome, conteudo] of Object.entries(t.arquivosEsperados)) partes.push(`<dt>Arquivo <code>${esc(nome)}</code> no final</dt><dd><pre class="saida">${esc(conteudo)}</pre></dd>`);
+    for (const [nome, conteudo] of Object.entries(t.arquivos))
+      partes.push(`<dt>Arquivo <code>${esc(nome)}</code></dt><dd><pre class="saida">${esc(conteudo)}</pre></dd>`);
+    if (t.entrada.length)
+      partes.push(`<dt>Entradas</dt><dd><pre class="saida">${esc(t.entrada.join('\n'))}</pre></dd>`);
+    if (t.saida !== undefined)
+      partes.push(
+        `<dt>${t.modo === 'contem' ? 'A saída precisa conter' : 'Saída esperada'}</dt><dd><pre class="saida">${esc(t.saida)}</pre></dd>`
+      );
+    if (t.chamada !== undefined)
+      partes.push(
+        `<dt>Depois de rodar o seu código</dt><dd><code>${esc(t.chamada)}</code> precisa valer <code>${esc(t.esperado)}</code></dd>`
+      );
+    for (const [nome, conteudo] of Object.entries(t.arquivosEsperados))
+      partes.push(
+        `<dt>Arquivo <code>${esc(nome)}</code> no final</dt><dd><pre class="saida">${esc(conteudo)}</pre></dd>`
+      );
     return `<li><p class="teste-nome">${esc(t.nome)}</p><dl>${partes.join('')}</dl></li>`;
   }
 
   function exercicioHtml(ex, op = {}) {
     site.usouPython = true;
-    const h = op.semTitulo ? null : (op.nivel || 'h3');
+    const h = op.semTitulo ? null : op.nivel || 'h3';
     const dados = {
       id: ex.idGlobal,
       inicial: ex.inicial,
-      testes: ex.testes.map((t) => ({
-        nome: t.nome, entrada: t.entrada, modo: t.modo,
+      testes: ex.testes.map(t => ({
+        nome: t.nome,
+        entrada: t.entrada,
+        modo: t.modo,
         ...(t.saida !== undefined ? { saida: t.saida } : {}),
         ...(t.chamada !== undefined ? { chamada: t.chamada, esperado: t.esperado } : {}),
         ...(Object.keys(t.arquivos).length ? { arquivos: t.arquivos } : {}),
@@ -87,7 +112,7 @@ export function criarModelos(site) {
         ...(t.semente !== undefined ? { semente: t.semente } : {}),
       })),
     };
-    const usaEntrada = ex.testes.some((t) => t.entrada.length);
+    const usaEntrada = ex.testes.some(t => t.entrada.length);
     return `<section class="exercicio" id="exercicio-${esc(ex.id)}" data-exercicio="${esc(ex.idGlobal)}"${op.solucaoLivre ? ' data-solucao-livre' : ''}>
 ${h ? `<header class="exercicio-topo"><p class="exercicio-num">Exercício ${op.numero}</p><${h}>${esc(ex.titulo)}</${h}></header>` : ''}
 <div class="enunciado prosa">${md(ex.enunciado)}</div>
@@ -107,22 +132,31 @@ ${h ? `<header class="exercicio-topo"><p class="exercicio-num">Exercício ${op.n
     return `<section class="quiz" data-quiz="${esc(slugAula)}" aria-labelledby="quiz-titulo">
 <h2 id="quiz-titulo">Mini-quiz</h2>
 <p class="quiz-intro">Responda para fixar. Não vale nota e você pode tentar de novo.</p>
-${quiz.perguntas.map((p, i) => `<div class="quiz-pergunta" data-certa="${p.certa}">
+${quiz.perguntas
+  .map(
+    (p, i) => `<div class="quiz-pergunta" data-certa="${p.certa}">
 <fieldset><legend><span class="quiz-num">${i + 1}.</span> ${mdInline(p.pergunta)}</legend>
 ${p.opcoes.map((o, k) => `<label class="quiz-opcao"><input type="radio" name="quiz-${i}" value="${k}"> <span>${mdInline(o)}</span></label>`).join('\n')}
 </fieldset>
 <p class="quiz-retorno" role="status" hidden></p>
 <details class="quiz-resposta"><summary>Ver resposta</summary><p><strong>Resposta:</strong> ${mdInline(p.opcoes[p.certa])}. ${mdInline(p.explicacao)}</p></details>
-</div>`).join('\n')}
+</div>`
+  )
+  .join('\n')}
 </section>\n`;
   }
 
   function faqHtml(itens, titulo = 'Perguntas frequentes') {
-    return `<section class="faq"><h2 id="perguntas-frequentes">${esc(titulo)}</h2>${itens.map((it) => `<details><summary>${mdInline(it.pergunta)}</summary><p>${mdInline(it.resposta)}</p></details>`).join('\n')}</section>\n`;
+    return `<section class="faq"><h2 id="perguntas-frequentes">${esc(titulo)}</h2>${itens.map(it => `<details><summary>${mdInline(it.pergunta)}</summary><p>${mdInline(it.resposta)}</p></details>`).join('\n')}</section>\n`;
   }
-  const faqJsonLd = (itens) => ({
-    '@context': 'https://schema.org', '@type': 'FAQPage',
-    mainEntity: itens.map((it) => ({ '@type': 'Question', name: textoDeBlocos([{ tipo: 'linhas', linhas: [it.pergunta] }]), acceptedAnswer: { '@type': 'Answer', text: textoDeBlocos([{ tipo: 'linhas', linhas: [it.resposta] }]) } })),
+  const faqJsonLd = itens => ({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: itens.map(it => ({
+      '@type': 'Question',
+      name: textoDeBlocos([{ tipo: 'linhas', linhas: [it.pergunta] }]),
+      acceptedAnswer: { '@type': 'Answer', text: textoDeBlocos([{ tipo: 'linhas', linhas: [it.resposta] }]) },
+    })),
   });
 
   /** Renderiza os blocos de primeiro nível de um documento (md, exercicio, quiz, faq). */
@@ -134,11 +168,17 @@ ${p.opcoes.map((o, k) => `<label class="quiz-opcao"><input type="radio" name="qu
     for (const b of doc.blocos) {
       if (b.tipo === 'md') html += `<div class="prosa">${md(b.blocos)}</div>\n`;
       else if (b.tipo === 'exercicio') {
-        if (!abriuExercicios && op.tituloExercicios) { html += `<h2 id="exercicios" class="titulo-secao">${esc(op.tituloExercicios)}</h2>\n<p class="exercicios-intro">Escreva o código, toque em <strong>Verificar</strong> e veja o resultado na hora. Travou? Abra uma dica.</p>\n`; abriuExercicios = true; }
+        if (!abriuExercicios && op.tituloExercicios) {
+          html += `<h2 id="exercicios" class="titulo-secao">${esc(op.tituloExercicios)}</h2>\n<p class="exercicios-intro">Escreva o código, toque em <strong>Verificar</strong> e veja o resultado na hora. Travou? Abra uma dica.</p>\n`;
+          abriuExercicios = true;
+        }
         n += 1;
         html += exercicioHtml(b, { numero: n, ...op.exercicio });
       } else if (b.tipo === 'quiz') html += quizHtml(b, doc.slug);
-      else if (b.tipo === 'faq') { html += faqHtml(b.itens); faqs.push(...b.itens); }
+      else if (b.tipo === 'faq') {
+        html += faqHtml(b.itens);
+        faqs.push(...b.itens);
+      }
     }
     return { html, faqs };
   }
@@ -150,8 +190,14 @@ ${p.opcoes.map((o, k) => `<label class="quiz-opcao"><input type="radio" name="qu
     return `<nav class="migalhas" aria-label="Você está em"><ol>${itens.map(([c, t], i) => (i === itens.length - 1 ? `<li aria-current="page">${esc(t)}</li>` : `<li><a href="${esc(url(c))}">${esc(t)}</a></li>`)).join('')}</ol></nav>`;
   }
   const migalhasJsonLd = (lista, caminho) => ({
-    '@context': 'https://schema.org', '@type': 'BreadcrumbList',
-    itemListElement: [['/', 'Início'], ...lista].map(([c, t], i, todos) => ({ '@type': 'ListItem', position: i + 1, name: t, item: abs(i === todos.length - 1 ? caminho : c) })),
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [['/', 'Início'], ...lista].map(([c, t], i, todos) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: t,
+      item: abs(i === todos.length - 1 ? caminho : c),
+    })),
   });
 
   const organizacao = { '@type': 'Organization', name: config.nome, url: abs('/') };
@@ -168,7 +214,7 @@ ${p.opcoes.map((o, k) => `<label class="quiz-opcao"><input type="radio" name="qu
 
   function afiliados() {
     if (!config.afiliados.length) return '';
-    return `<section class="afiliados" aria-labelledby="afiliados-titulo"><h2 id="afiliados-titulo">Indicações</h2><p class="nota">Os links abaixo são <strong>links de afiliado</strong>: se você comprar por eles, o site pode receber uma comissão, sem custo extra para você.</p><ul>${config.afiliados.map((a) => `<li><a href="${esc(a.url)}" rel="sponsored noopener noreferrer" target="_blank">${esc(a.rotulo)}</a> <span class="selo-afiliado">link de afiliado</span>${a.descricao ? `<br><span class="nota">${esc(a.descricao)}</span>` : ''}</li>`).join('')}</ul></section>`;
+    return `<section class="afiliados" aria-labelledby="afiliados-titulo"><h2 id="afiliados-titulo">Indicações</h2><p class="nota">Os links abaixo são <strong>links de afiliado</strong>: se você comprar por eles, o site pode receber uma comissão, sem custo extra para você.</p><ul>${config.afiliados.map(a => `<li><a href="${esc(a.url)}" rel="sponsored noopener noreferrer" target="_blank">${esc(a.rotulo)}</a> <span class="selo-afiliado">link de afiliado</span>${a.descricao ? `<br><span class="nota">${esc(a.descricao)}</span>` : ''}</li>`).join('')}</ul></section>`;
   }
 
   /**
@@ -189,7 +235,9 @@ ${p.opcoes.map((o, k) => `<label class="quiz-opcao"><input type="radio" name="qu
       config.temAnuncios ? `data-ads="${esc(config.adsenseClient)}"` : '',
       config.temAnuncios && config.anunciosNaoPersonalizados ? 'data-ads-npa' : '',
       config.temEstatisticas ? `data-ga="${esc(config.ga4Id)}"` : '',
-    ].filter(Boolean).join(' ');
+    ]
+      .filter(Boolean)
+      .join(' ');
     return `<!doctype html>
 <html lang="pt-BR" ${dataAttrs}>
 <head>
@@ -221,7 +269,7 @@ ${p.noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" 
 <link rel="manifest" href="${esc(url('/manifest.webmanifest'))}">
 <link rel="stylesheet" href="${esc(ativo('css/site.css'))}">
 <script type="module" src="${esc(ativo('js/site.js'))}"></script>
-${jsonld.map((j) => `<script type="application/ld+json">${jsonParaHtml(j)}</script>`).join('\n')}
+${jsonld.map(j => `<script type="application/ld+json">${jsonParaHtml(j)}</script>`).join('\n')}
 </head>
 <body class="${esc(p.classe || '')}">
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
@@ -250,5 +298,23 @@ ${p.semAnuncio ? '' : anuncio('conteudo')}
 `;
   }
 
-  return { url, abs, ativo, md, mdInline, codigoHtml, exercicioHtml, quizHtml, faqHtml, faqJsonLd, corpoDoDocumento, layout, organizacao, anuncio, apoio, afiliados, saidaEstatica };
+  return {
+    url,
+    abs,
+    ativo,
+    md,
+    mdInline,
+    codigoHtml,
+    exercicioHtml,
+    quizHtml,
+    faqHtml,
+    faqJsonLd,
+    corpoDoDocumento,
+    layout,
+    organizacao,
+    anuncio,
+    apoio,
+    afiliados,
+    saidaEstatica,
+  };
 }

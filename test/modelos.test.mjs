@@ -11,14 +11,19 @@ const PRETO = [0, 0, 0];
 function desenho(str, largura = 5) {
   const t = criarTela(largura, 12);
   const usada = texto(t, str, 0, 3, 1, PRETO);
-  return { usada, linhas: Array.from({ length: 12 }, (_, y) => Array.from({ length: largura }, (__, x) => (t.dados[(y * largura + x) * 3] === 0 ? '#' : '.')).join('')) };
+  return {
+    usada,
+    linhas: Array.from({ length: 12 }, (_, y) =>
+      Array.from({ length: largura }, (__, x) => (t.dados[(y * largura + x) * 3] === 0 ? '#' : '.')).join('')
+    ),
+  };
 }
 
 test('fonte de pixels: letra, acento acima, cedilha abaixo e caractere desconhecido em branco', () => {
   assert.deepEqual(desenho('t').linhas.slice(3, 10), ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..']);
   assert.deepEqual(desenho('Á').linhas.slice(0, 2), ['...#.', '..#..']);
   assert.deepEqual(desenho('Ç').linhas.slice(10, 12), ['..#..', '.#...']);
-  assert.ok(desenho('漢').linhas.every((l) => l === '.....'));
+  assert.ok(desenho('漢').linhas.every(l => l === '.....'));
   assert.equal(desenho('AB', 11).usada, 11);
 });
 

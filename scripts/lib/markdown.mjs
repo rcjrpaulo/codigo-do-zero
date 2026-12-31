@@ -4,13 +4,15 @@ import { esc, urlSegura } from '../../src/js/nucleo/escape.js';
 
 export function slugificar(texto) {
   return String(texto)
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 }
 
-const RE_INLINE = /`([^`\n]+)`|\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*([^\n]+?)\*\*|\*(?!\s)([^*\n]+?)(?<!\s)\*|<kbd>([^<>\n]{1,24})<\/kbd>/g;
+const RE_INLINE =
+  /`([^`\n]+)`|\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*([^\n]+?)\*\*|\*(?!\s)([^*\n]+?)(?<!\s)\*|<kbd>([^<>\n]{1,24})<\/kbd>/g;
 
 /**
  * @param ctx { base: string (basePath) }
@@ -32,7 +34,8 @@ export function inline(texto, ctx = {}) {
       const rotulo = inline(m[2], ctx);
       if (url.startsWith('/')) html += `<a href="${esc(base + url)}">${rotulo}</a>`;
       else if (url.startsWith('#') || url.startsWith('mailto:')) html += `<a href="${esc(url)}">${rotulo}</a>`;
-      else html += `<a href="${esc(url)}" rel="noopener noreferrer" target="_blank">${rotulo}<span class="so-leitor"> (abre em nova aba)</span></a>`;
+      else
+        html += `<a href="${esc(url)}" rel="noopener noreferrer" target="_blank">${rotulo}<span class="so-leitor"> (abre em nova aba)</span></a>`;
     } else if (m[4] !== undefined) {
       html += `<strong>${inline(m[4], ctx)}</strong>`;
     } else if (m[5] !== undefined) {
@@ -78,13 +81,20 @@ export function separarCercas(texto, linhaInicial = 1) {
       const inicio = i;
       const corpo = [];
       i += 1;
-      while (i < linhas.length && !(linhas[i].startsWith(cerca) && linhas[i].trim() === cerca)) { corpo.push(linhas[i]); i += 1; }
-      if (i >= linhas.length) throw new Error(`bloco de código aberto na linha ${linhaInicial + inicio} e nunca fechado`);
+      while (i < linhas.length && !(linhas[i].startsWith(cerca) && linhas[i].trim() === cerca)) {
+        corpo.push(linhas[i]);
+        i += 1;
+      }
+      if (i >= linhas.length)
+        throw new Error(`bloco de código aberto na linha ${linhaInicial + inicio} e nunca fechado`);
       blocos.push({ tipo: 'codigo', info, texto: corpo.join('\n'), linha: linhaInicial + inicio });
       atual = null;
       continue;
     }
-    if (!atual) { atual = { tipo: 'linhas', linhas: [], linha: linhaInicial + i }; blocos.push(atual); }
+    if (!atual) {
+      atual = { tipo: 'linhas', linhas: [], linha: linhaInicial + i };
+      blocos.push(atual);
+    }
     atual.linhas.push(linhas[i]);
   }
   return blocos;
@@ -95,10 +105,13 @@ const ROTULOS = { dica: 'Dica', nota: 'Nota', atencao: 'Atenção' };
 function renderLinhas(linhas, ctx) {
   let html = '';
   let i = 0;
-  const vazia = (l) => l.trim() === '';
+  const vazia = l => l.trim() === '';
   while (i < linhas.length) {
     const l = linhas[i];
-    if (vazia(l)) { i += 1; continue; }
+    if (vazia(l)) {
+      i += 1;
+      continue;
+    }
 
     const titulo = /^(#{2,4})\s+(.+?)\s*$/.exec(l);
     if (titulo) {
@@ -108,13 +121,21 @@ function renderLinhas(linhas, ctx) {
       i += 1;
       continue;
     }
-    if (/^#\s/.test(l)) throw new Error('não use título de nível 1 (#) no conteúdo: o título da página vem do front matter');
+    if (/^#\s/.test(l))
+      throw new Error('não use título de nível 1 (#) no conteúdo: o título da página vem do front matter');
 
-    if (/^---+\s*$/.test(l)) { html += '<hr>\n'; i += 1; continue; }
+    if (/^---+\s*$/.test(l)) {
+      html += '<hr>\n';
+      i += 1;
+      continue;
+    }
 
     if (l.startsWith('>')) {
       const corpo = [];
-      while (i < linhas.length && linhas[i].startsWith('>')) { corpo.push(linhas[i].replace(/^>\s?/, '')); i += 1; }
+      while (i < linhas.length && linhas[i].startsWith('>')) {
+        corpo.push(linhas[i].replace(/^>\s?/, ''));
+        i += 1;
+      }
       const marca = /^\[!(dica|nota|atencao)\]\s*(.*)$/.exec(corpo[0]);
       if (marca) {
         corpo[0] = marca[2];
@@ -126,7 +147,12 @@ function renderLinhas(linhas, ctx) {
     }
 
     if (/^\|.*\|\s*$/.test(l) && i + 1 < linhas.length && /^\|[\s:|-]+\|\s*$/.test(linhas[i + 1])) {
-      const celulas = (linha) => linha.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
+      const celulas = linha =>
+        linha
+          .trim()
+          .replace(/^\||\|$/g, '')
+          .split(/(?<!\\)\|/)
+          .map(c => c.trim().replace(/\\\|/g, '|'));
       const cab = celulas(l);
       i += 2;
       let corpo = '';
@@ -135,7 +161,7 @@ function renderLinhas(linhas, ctx) {
         corpo += `<tr>${cab.map((_, k) => `<td>${inline(cs[k] ?? '', ctx)}</td>`).join('')}</tr>\n`;
         i += 1;
       }
-      html += `<div class="tabela-rolavel" tabindex="0" role="region" aria-label="Tabela"><table><thead><tr>${cab.map((c) => `<th scope="col">${inline(c, ctx)}</th>`).join('')}</tr></thead><tbody>\n${corpo}</tbody></table></div>\n`;
+      html += `<div class="tabela-rolavel" tabindex="0" role="region" aria-label="Tabela"><table><thead><tr>${cab.map(c => `<th scope="col">${inline(c, ctx)}</th>`).join('')}</tr></thead><tbody>\n${corpo}</tbody></table></div>\n`;
       continue;
     }
 
@@ -154,19 +180,25 @@ function renderLinhas(linhas, ctx) {
           i += 1;
         } else if (!vazia(linhas[i]) && /^\s{2,}\S/.test(linhas[i]) && itens.length) {
           const alvo = itens[itens.length - 1];
-          if (alvo.filhos.length) alvo.filhos.push(`  ${linhas[i].trim()}`); else alvo.texto.push(linhas[i].trim());
+          if (alvo.filhos.length) alvo.filhos.push(`  ${linhas[i].trim()}`);
+          else alvo.texto.push(linhas[i].trim());
           i += 1;
         } else {
           break;
         }
       }
       const tag = ordenada ? 'ol' : 'ul';
-      html += `<${tag}>\n${itens.map((it) => `<li>${inline(it.texto.join(' '), ctx)}${it.filhos.length ? renderLinhas(it.filhos, ctx) : ''}</li>`).join('\n')}\n</${tag}>\n`;
+      html += `<${tag}>\n${itens.map(it => `<li>${inline(it.texto.join(' '), ctx)}${it.filhos.length ? renderLinhas(it.filhos, ctx) : ''}</li>`).join('\n')}\n</${tag}>\n`;
       continue;
     }
 
     const par = [];
-    while (i < linhas.length && !vazia(linhas[i]) && !/^(#{1,4}\s|>|---+\s*$)/.test(linhas[i]) && !(par.length && reItem.test(linhas[i]) && /^([-+]|\d+\.)\s/.test(linhas[i]))) {
+    while (
+      i < linhas.length &&
+      !vazia(linhas[i]) &&
+      !/^(#{1,4}\s|>|---+\s*$)/.test(linhas[i]) &&
+      !(par.length && reItem.test(linhas[i]) && /^([-+]|\d+\.)\s/.test(linhas[i]))
+    ) {
       par.push(linhas[i].trim());
       i += 1;
     }
@@ -186,7 +218,9 @@ export function markdownDeBlocos(blocos, ctx = {}) {
   let html = '';
   for (const bloco of blocos) {
     if (bloco.tipo === 'codigo') {
-      html += ctx.codigo ? ctx.codigo(bloco.info, bloco.texto, bloco.linha) : `<pre class="codigo"><code>${esc(bloco.texto)}</code></pre>\n`;
+      html += ctx.codigo
+        ? ctx.codigo(bloco.info, bloco.texto, bloco.linha)
+        : `<pre class="codigo"><code>${esc(bloco.texto)}</code></pre>\n`;
     } else {
       html += renderLinhas(bloco.linhas, ctx);
     }
@@ -196,5 +230,10 @@ export function markdownDeBlocos(blocos, ctx = {}) {
 
 /** Texto puro de uma lista de blocos (ignora blocos de código). */
 export function textoDeBlocos(blocos) {
-  return textoPuro(blocos.filter((b) => b.tipo === 'linhas').map((b) => b.linhas.join('\n')).join('\n'));
+  return textoPuro(
+    blocos
+      .filter(b => b.tipo === 'linhas')
+      .map(b => b.linhas.join('\n'))
+      .join('\n')
+  );
 }

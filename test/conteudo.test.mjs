@@ -50,14 +50,19 @@ test('lerInfoPython entende as opções dos blocos de código', () => {
 
 test('lerCorpo monta exercício completo com enunciado, inicial, dicas, solução e testes', () => {
   const blocos = lerCorpo(`Texto antes.\n\n${EXERCICIO}`, 'x.md');
-  assert.deepEqual(blocos.map((b) => b.tipo), ['md', 'exercicio']);
+  assert.deepEqual(
+    blocos.map(b => b.tipo),
+    ['md', 'exercicio']
+  );
   const ex = blocos[1];
   assert.equal(ex.id, 'dobro');
   assert.equal(ex.titulo, 'Dobro');
   assert.equal(ex.inicial, 'n = int(input())');
   assert.equal(ex.dicas.length, 2);
   assert.equal(ex.solucao.codigo, 'n = int(input())\nprint(n * 2)');
-  assert.deepEqual(ex.testes, [{ nome: 'Quatro', entrada: ['4'], modo: 'exata', arquivos: {}, arquivosEsperados: {}, saida: '8' }]);
+  assert.deepEqual(ex.testes, [
+    { nome: 'Quatro', entrada: ['4'], modo: 'exata', arquivos: {}, arquivosEsperados: {}, saida: '8' },
+  ]);
 });
 
 test('exercício sem teste, sem dica suficiente, sem solução ou sem explicação é recusado', () => {
@@ -74,17 +79,21 @@ test('exercício sem teste, sem dica suficiente, sem solução ou sem explicaç�
   const semFim = EXERCICIO.replace(':::fim\n', '');
   assert.throws(() => lerCorpo(semFim, 'x.md'), /nunca fechado/);
   assert.throws(() => lerCorpo(':::dica\nsolta\n', 'x.md'), ErroDeConteudo);
-  assert.throws(() => lerCorpo(EXERCICIO.replace(':::exercicio dobro', ':::exercicio Dobro Ruim'), 'x.md'), /id de exercício inválido/);
+  assert.throws(
+    () => lerCorpo(EXERCICIO.replace(':::exercicio dobro', ':::exercicio Dobro Ruim'), 'x.md'),
+    /id de exercício inválido/
+  );
 });
 
 test('o conteúdo real do repositório carrega e cumpre o combinado', () => {
   const tudo = carregarTudo();
-  const aulas = tudo.curso.modulos.flatMap((m) => m.aulas);
+  const aulas = tudo.curso.modulos.flatMap(m => m.aulas);
   assert.equal(tudo.curso.modulos.length, 13);
   assert.ok(aulas.length >= 45, `aulas: ${aulas.length}`);
-  const completas = aulas.filter((a) => a.meta.status === 'completo');
+  const completas = aulas.filter(a => a.meta.status === 'completo');
   assert.ok(completas.length >= 16, `aulas completas: ${completas.length}`);
-  for (const modulo of tudo.curso.modulos.slice(0, 4)) for (const a of modulo.aulas) assert.equal(a.meta.status, 'completo', a.slug);
+  for (const modulo of tudo.curso.modulos.slice(0, 4))
+    for (const a of modulo.aulas) assert.equal(a.meta.status, 'completo', a.slug);
   for (const a of completas) {
     assert.ok(a.exercicios.length >= 2 && a.exercicios.length <= 6, `${a.slug}: ${a.exercicios.length} exercícios`);
     assert.ok(a.quiz.perguntas.length >= 2, a.slug);
@@ -92,12 +101,15 @@ test('o conteúdo real do repositório carrega e cumpre o combinado', () => {
       assert.ok(ex.testes.length >= 1 && ex.dicas.length >= 2 && ex.solucao.codigo.trim(), `${a.slug}.${ex.id}`);
     }
   }
-  for (const a of aulas.filter((x) => x.meta.status === 'esqueleto')) {
+  for (const a of aulas.filter(x => x.meta.status === 'esqueleto')) {
     assert.ok(a.meta.objetivos.length >= 2 && a.meta['exercicios-planejados'].length >= 2, a.slug);
   }
   assert.ok(tudo.extras.exercicios.length >= 40, `extras: ${tudo.extras.exercicios.length}`);
   const ids = new Set();
-  for (const d of [...completas.flatMap((a) => a.exercicios.map((e) => e.idGlobal)), ...tudo.extras.exercicios.map((e) => e.exercicio.idGlobal)]) {
+  for (const d of [
+    ...completas.flatMap(a => a.exercicios.map(e => e.idGlobal)),
+    ...tudo.extras.exercicios.map(e => e.exercicio.idGlobal),
+  ]) {
     assert.ok(!ids.has(d), `id repetido: ${d}`);
     ids.add(d);
   }
@@ -109,8 +121,10 @@ test('o conteúdo real do repositório carrega e cumpre o combinado', () => {
 
 // ---------- o validador de verdade, contra conteúdo quebrado de propósito ----------
 const TMP = join(RAIZ, 'test', '.tmp');
-const AULA = '---\ntitulo: Aula de teste\ndescricao: Uma aula em esqueleto usada apenas pelos testes automáticos do validador de conteúdo.\nminutos: 20\nstatus: esqueleto\nobjetivos:\n  - Um\n  - Dois\nexercicios-planejados:\n  - Um\n  - Dois\n---\n';
-const FRENTE = '---\ntitulo: Dobro\ndescricao: Exercício de teste do validador que lê um número inteiro e mostra o dobro dele na tela.\nassunto: basico\nnivel: facil\n---\n';
+const AULA =
+  '---\ntitulo: Aula de teste\ndescricao: Uma aula em esqueleto usada apenas pelos testes automáticos do validador de conteúdo.\nminutos: 20\nstatus: esqueleto\nobjetivos:\n  - Um\n  - Dois\nexercicios-planejados:\n  - Um\n  - Dois\n---\n';
+const FRENTE =
+  '---\ntitulo: Dobro\ndescricao: Exercício de teste do validador que lê um número inteiro e mostra o dobro dele na tela.\nassunto: basico\nnivel: facil\n---\n';
 const CORPO = EXERCICIO.replace(':::exercicio dobro\ntitulo: Dobro\n', '').replace(/:::fim\n$/, '');
 
 function validarCom(nome, corpoDoExercicio, guia) {
@@ -118,15 +132,31 @@ function validarCom(nome, corpoDoExercicio, guia) {
   rmSync(pasta, { recursive: true, force: true });
   mkdirSync(join(pasta, 'cursos', 'python', 'aulas'), { recursive: true });
   mkdirSync(join(pasta, 'exercicios'), { recursive: true });
-  writeFileSync(join(pasta, 'cursos', 'python', 'curso.json'), JSON.stringify({ titulo: 'T', descricao: 'D', modulos: [{ id: 'm', titulo: 'M', descricao: 'D', aulas: ['aula-teste'] }] }));
+  writeFileSync(
+    join(pasta, 'cursos', 'python', 'curso.json'),
+    JSON.stringify({
+      titulo: 'T',
+      descricao: 'D',
+      modulos: [{ id: 'm', titulo: 'M', descricao: 'D', aulas: ['aula-teste'] }],
+    })
+  );
   writeFileSync(join(pasta, 'cursos', 'python', 'aulas', 'aula-teste.md'), AULA);
-  writeFileSync(join(pasta, 'exercicios', 'assuntos.json'), JSON.stringify([{ id: 'basico', titulo: 'Básico', descricao: 'Básico' }]));
+  writeFileSync(
+    join(pasta, 'exercicios', 'assuntos.json'),
+    JSON.stringify([{ id: 'basico', titulo: 'Básico', descricao: 'Básico' }])
+  );
   writeFileSync(join(pasta, 'exercicios', 'dobro.md'), FRENTE + corpoDoExercicio);
   if (guia) {
     mkdirSync(join(pasta, 'guias'), { recursive: true });
-    writeFileSync(join(pasta, 'guias', 'guia-teste.md'), `---\ntitulo: Guia de teste\ndescricao: Um guia usado apenas pelos testes automáticos do validador de conteúdo do site.\nresumo: Guia de teste.\nordem: 1\natualizado: 2026-12-30\n---\n\n${guia}`);
+    writeFileSync(
+      join(pasta, 'guias', 'guia-teste.md'),
+      `---\ntitulo: Guia de teste\ndescricao: Um guia usado apenas pelos testes automáticos do validador de conteúdo do site.\nresumo: Guia de teste.\nordem: 1\natualizado: 2026-12-30\n---\n\n${guia}`
+    );
   }
-  const r = spawnSync(process.execPath, [join(RAIZ, 'scripts', 'validar.mjs')], { env: { ...process.env, CONTEUDO: pasta }, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [join(RAIZ, 'scripts', 'validar.mjs')], {
+    env: { ...process.env, CONTEUDO: pasta },
+    encoding: 'utf8',
+  });
   return { codigo: r.status, texto: r.stdout + r.stderr };
 }
 
@@ -137,13 +167,22 @@ test('npm run validar: passa com exercício correto', () => {
 });
 
 test('npm run validar: falha quando a solução de referência não passa no teste', () => {
-  const r = validarCom('solucao-errada', CORPO.replace('n = int(input())\nprint(n * 2)', 'n = int(input())\nprint(n * 3)'));
+  const r = validarCom(
+    'solucao-errada',
+    CORPO.replace('n = int(input())\nprint(n * 2)', 'n = int(input())\nprint(n * 3)')
+  );
   assert.equal(r.codigo, 1, r.texto);
   assert.match(r.texto, /solução de referência NÃO passa no teste "Quatro"/);
 });
 
 test('npm run validar: falha quando o teste não confere nada (código inicial já passa)', () => {
-  const r = validarCom('teste-fraco', CORPO.replace('```python\nn = int(input())\n```\n:::dica', '```python\nn = int(input())\nprint(n * 2)\n```\n:::dica'));
+  const r = validarCom(
+    'teste-fraco',
+    CORPO.replace(
+      '```python\nn = int(input())\n```\n:::dica',
+      '```python\nn = int(input())\nprint(n * 2)\n```\n:::dica'
+    )
+  );
   assert.equal(r.codigo, 1, r.texto);
   assert.match(r.texto, /já passa em todos os testes/);
 });

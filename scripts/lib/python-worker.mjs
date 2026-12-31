@@ -9,7 +9,7 @@ py.runPython(harness);
 const executarJson = py.globals.get('executar_json');
 parentPort.postMessage({ tipo: 'pronto', versao: py.version });
 
-parentPort.on('message', (msg) => {
+parentPort.on('message', msg => {
   try {
     const texto = executarJson(JSON.stringify(msg.pedido));
     parentPort.postMessage({ tipo: 'resultado', id: msg.id, resultado: JSON.parse(texto) });

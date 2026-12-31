@@ -13,7 +13,20 @@ const CINZA = '#5d5b78';
 const SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 const SERIFA = 'Georgia, "Times New Roman", Times, serif';
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
-const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const MESES = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+];
 
 export function dataPorExtenso(iso) {
   const [a, m, d] = iso.split('-').map(Number);
@@ -25,7 +38,10 @@ function quebrar(ctx, texto, larguraMax) {
   let atual = '';
   for (const palavra of texto.split(' ')) {
     const tentativa = atual ? `${atual} ${palavra}` : palavra;
-    if (ctx.measureText(tentativa).width > larguraMax && atual) { linhas.push(atual); atual = palavra; } else atual = tentativa;
+    if (ctx.measureText(tentativa).width > larguraMax && atual) {
+      linhas.push(atual);
+      atual = palavra;
+    } else atual = tentativa;
   }
   if (atual) linhas.push(atual);
   return linhas;
@@ -66,16 +82,25 @@ export function desenhar(canvas, d) {
 
   let tamanho = 84;
   ctx.font = `700 ${tamanho}px ${SERIFA}`;
-  while (ctx.measureText(d.nome).width > L - 320 && tamanho > 36) { tamanho -= 4; ctx.font = `700 ${tamanho}px ${SERIFA}`; }
+  while (ctx.measureText(d.nome).width > L - 320 && tamanho > 36) {
+    tamanho -= 4;
+    ctx.font = `700 ${tamanho}px ${SERIFA}`;
+  }
   ctx.fillText(d.nome, L / 2, 490);
   ctx.strokeStyle = TINTA;
   ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(300, 520); ctx.lineTo(L - 300, 520); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(300, 520);
+  ctx.lineTo(L - 300, 520);
+  ctx.stroke();
 
   ctx.font = `400 32px ${SANS}`;
   const frase = `concluiu o curso livre ${d.curso}, com ${d.aulas} aulas e ${d.exercicios} exercícios práticos corrigidos automaticamente.`;
   let y = 590;
-  for (const linha of quebrar(ctx, frase, L - 420)) { ctx.fillText(linha, L / 2, y); y += 46; }
+  for (const linha of quebrar(ctx, frase, L - 420)) {
+    ctx.fillText(linha, L / 2, y);
+    y += 46;
+  }
 
   ctx.font = `700 34px ${SANS}`;
   ctx.fillText(`Carga horária estimada: ${d.horas} ${d.horas === 1 ? 'hora' : 'horas'}`, L / 2, y + 44);
@@ -86,13 +111,20 @@ export function desenhar(canvas, d) {
   ctx.fillText(`Equipe ${d.marca}`, L / 2, 900);
   ctx.strokeStyle = CINZA;
   ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(L / 2 - 180, 866); ctx.lineTo(L / 2 + 180, 866); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(L / 2 - 180, 866);
+  ctx.lineTo(L / 2 + 180, 866);
+  ctx.stroke();
 
   ctx.fillStyle = CINZA;
   ctx.font = `400 21px ${SANS}`;
-  const rodape = 'Curso livre, sem vínculo com o MEC. Certificado emitido pelo próprio site e gerado no navegador do aluno, sem verificação por servidor. A carga horária é uma estimativa do tempo de estudo.';
+  const rodape =
+    'Curso livre, sem vínculo com o MEC. Certificado emitido pelo próprio site e gerado no navegador do aluno, sem verificação por servidor. A carga horária é uma estimativa do tempo de estudo.';
   y = 968;
-  for (const linha of quebrar(ctx, rodape, L - 300)) { ctx.fillText(linha, L / 2, y); y += 30; }
+  for (const linha of quebrar(ctx, rodape, L - 300)) {
+    ctx.fillText(linha, L / 2, y);
+    y += 30;
+  }
   ctx.font = `400 21px ${MONO}`;
   ctx.fillText(d.endereco, L / 2, y + 6);
 }
@@ -108,7 +140,7 @@ function blobDePng(dataUrl) {
 export async function iniciar() {
   const raiz = document.querySelector('[data-pagina-certificado]');
   if (!raiz) return;
-  const q = (nome) => raiz.querySelector(`[data-cert="${nome}"]`);
+  const q = nome => raiz.querySelector(`[data-cert="${nome}"]`);
   const estado = q('estado');
   const falta = q('falta');
   const barra = q('barra');
@@ -117,13 +149,17 @@ export async function iniciar() {
   const imagem = q('imagem');
   const status = q('status');
   const campo = raiz.querySelector('#cert-nome');
-  const urlCurso = raiz.dataset.urlCurso || `${window.location.origin}${document.documentElement.dataset.base || ''}/python/`;
+  const urlCurso =
+    raiz.dataset.urlCurso || `${window.location.origin}${document.documentElement.dataset.base || ''}/python/`;
   const marca = raiz.dataset.marca || 'Código do Zero';
   const canvas = document.createElement('canvas');
   let blobAtual = null;
 
   const mapa = await carregarMapa();
-  if (!mapa) { estado.textContent = 'Não foi possível carregar os dados do curso. Recarregue a página.'; return; }
+  if (!mapa) {
+    estado.textContent = 'Não foi possível carregar os dados do curso. Recarregue a página.';
+    return;
+  }
 
   function conferir() {
     const progresso = lerProgresso();
@@ -134,27 +170,44 @@ export async function iniciar() {
       form.hidden = true;
       resultado.hidden = true;
       estado.textContent = `Você concluiu ${r.aulasConcluidas} de ${r.aulasPublicadas} aulas (${r.exerciciosFeitos} de ${r.exerciciosTotal} exercícios).`;
-      falta.textContent = 'O certificado é liberado quando todos os exercícios de todas as aulas publicadas estiverem resolvidos neste aparelho. Se você estudou em outro aparelho, importe o progresso em "Meu progresso".';
+      falta.textContent =
+        'O certificado é liberado quando todos os exercícios de todas as aulas publicadas estiverem resolvidos neste aparelho. Se você estudou em outro aparelho, importe o progresso em "Meu progresso".';
       return null;
     }
     estado.textContent = 'Parabéns! Você concluiu todas as aulas publicadas. Digite seu nome para gerar o certificado.';
     falta.textContent = '';
     form.hidden = false;
-    const ids = new Set(mapa.modulos.flatMap((m) => m.aulas.filter((a) => a.publicada).flatMap((a) => a.exercicios)));
-    const datas = Object.entries(progresso.exercicios).filter(([id, e]) => ids.has(id) && dataValida(e.em)).map(([, e]) => e.em).sort();
-    return { aulas: r.aulasConcluidas, exercicios: r.exerciciosFeitos, horas: horasEstimadas(r.minutosConcluidos), data: dataPorExtenso(datas[datas.length - 1] || dataLocal()), curso: mapa.curso };
+    const ids = new Set(mapa.modulos.flatMap(m => m.aulas.filter(a => a.publicada).flatMap(a => a.exercicios)));
+    const datas = Object.entries(progresso.exercicios)
+      .filter(([id, e]) => ids.has(id) && dataValida(e.em))
+      .map(([, e]) => e.em)
+      .sort();
+    return {
+      aulas: r.aulasConcluidas,
+      exercicios: r.exerciciosFeitos,
+      horas: horasEstimadas(r.minutosConcluidos),
+      data: dataPorExtenso(datas[datas.length - 1] || dataLocal()),
+      curso: mapa.curso,
+    };
   }
 
   let dadosCurso = conferir();
-  document.addEventListener('cdz:progresso', () => { dadosCurso = conferir(); });
+  document.addEventListener('cdz:progresso', () => {
+    dadosCurso = conferir();
+  });
   campo.value = lerNome();
 
-  form.addEventListener('submit', (ev) => {
+  form.addEventListener('submit', ev => {
     ev.preventDefault();
     dadosCurso = conferir();
     if (!dadosCurso) return;
     const nome = limparNome(campo.value);
-    if (nome.length < 2) { status.textContent = ''; campo.focus(); estado.textContent = 'Digite o nome que deve aparecer no certificado.'; return; }
+    if (nome.length < 2) {
+      status.textContent = '';
+      campo.focus();
+      estado.textContent = 'Digite o nome que deve aparecer no certificado.';
+      return;
+    }
     campo.value = nome;
     gravarNome(nome);
     desenhar(canvas, { ...dadosCurso, nome, marca, endereco: urlCurso.replace(/^https?:\/\//, '') });
@@ -183,7 +236,13 @@ export async function iniciar() {
     const texto = `Concluí o curso gratuito ${dadosCurso ? dadosCurso.curso : 'Python do Zero'}, do ${marca}.`;
     // Só o link do curso é compartilhado: nenhum dado pessoal vai na URL.
     if (navigator.share) {
-      try { await navigator.share({ title: marca, text: texto, url: urlCurso }); status.textContent = ''; return; } catch (e) { if (e && e.name === 'AbortError') return; }
+      try {
+        await navigator.share({ title: marca, text: texto, url: urlCurso });
+        status.textContent = '';
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
     }
     try {
       await navigator.clipboard.writeText(`${texto} ${urlCurso}`);

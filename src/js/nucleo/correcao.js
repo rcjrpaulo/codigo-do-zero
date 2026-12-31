@@ -9,7 +9,7 @@ export function normalizarSaida(texto) {
   return String(texto ?? '')
     .replace(/\r\n?/g, '\n')
     .split('\n')
-    .map((l) => l.replace(/[ \t]+$/g, ''))
+    .map(l => l.replace(/[ \t]+$/g, ''))
     .join('\n')
     .replace(/\n+$/g, '');
 }
@@ -22,8 +22,8 @@ export function simplificar(texto) {
     .toLowerCase()
     .replace(/[^a-z0-9\n]+/g, ' ')
     .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l !== '')
+    .map(l => l.trim())
+    .filter(l => l !== '')
     .join('\n');
 }
 
@@ -69,7 +69,11 @@ function contemEmOrdem(saida, esperado) {
     if (alvo.trim() === '') continue;
     let achou = false;
     while (pos < linhas.length) {
-      if (linhas[pos].includes(alvo.trim())) { achou = true; pos += 1; break; }
+      if (linhas[pos].includes(alvo.trim())) {
+        achou = true;
+        pos += 1;
+        break;
+      }
       pos += 1;
     }
     if (!achou) return false;
@@ -86,31 +90,39 @@ function contemEmOrdem(saida, esperado) {
 export function avaliarTeste(teste, r) {
   if (!r || r.tempoEsgotado) {
     return {
-      passou: false, motivo: 'tempo',
+      passou: false,
+      motivo: 'tempo',
       mensagem: 'O programa demorou demais e foi interrompido. Será que existe um laço que nunca termina?',
     };
   }
   if (r.saida_cortada) {
     return {
-      passou: false, motivo: 'saida-grande',
-      mensagem: 'O programa mostrou texto demais e foi interrompido. Confira se algum laço não está repetindo sem parar.',
+      passou: false,
+      motivo: 'saida-grande',
+      mensagem:
+        'O programa mostrou texto demais e foi interrompido. Confira se algum laço não está repetindo sem parar.',
     };
   }
   if (r.erro) {
     if (r.erro.fase === 'chamada' && r.erro.tipo === 'NameError') {
       const nome = /name '([^']+)'/.exec(r.erro.mensagem || '');
       return {
-        passou: false, motivo: 'erro', erro: r.erro,
+        passou: false,
+        motivo: 'erro',
+        erro: r.erro,
         mensagem: nome
           ? `O teste procurou por "${nome[1]}" no seu código e não encontrou. Confira se o nome está escrito exatamente assim.`
           : 'O teste não encontrou no seu código o nome pedido no enunciado.',
       };
     }
     return {
-      passou: false, motivo: 'erro', erro: r.erro,
-      mensagem: r.erro.fase === 'chamada'
-        ? 'Seu código rodou, mas deu erro quando o teste usou o que você criou.'
-        : 'O programa parou com um erro antes de terminar.',
+      passou: false,
+      motivo: 'erro',
+      erro: r.erro,
+      mensagem:
+        r.erro.fase === 'chamada'
+          ? 'Seu código rodou, mas deu erro quando o teste usou o que você criou.'
+          : 'O programa parou com um erro antes de terminar.',
     };
   }
 
@@ -119,7 +131,8 @@ export function avaliarTeste(teste, r) {
     if (!c.iguais) {
       let mensagem = `${teste.chamada} deveria devolver ${c.esperado}, mas devolveu ${c.retorno}.`;
       if (c.retorno === 'None' && c.esperado !== 'None') {
-        mensagem += ' Quando uma função devolve None, quase sempre faltou o return (print() mostra na tela, mas não devolve o valor).';
+        mensagem +=
+          ' Quando uma função devolve None, quase sempre faltou o return (print() mostra na tela, mas não devolve o valor).';
       }
       return { passou: false, motivo: 'retorno', mensagem, esperado: c.esperado, obtido: c.retorno };
     }
@@ -134,9 +147,11 @@ export function avaliarTeste(teste, r) {
       if (obtido === '') {
         mensagem = 'O programa rodou, mas não mostrou nada. Faltou usar print()?';
       } else if (teste.modo !== 'contem' && simplificar(obtido) === simplificar(esperado)) {
-        mensagem = 'Quase! O conteúdo está certo, a diferença está só em maiúsculas e minúsculas, acentos, pontuação ou espaços. Compare letra por letra.';
+        mensagem =
+          'Quase! O conteúdo está certo, a diferença está só em maiúsculas e minúsculas, acentos, pontuação ou espaços. Compare letra por letra.';
       } else if (teste.modo !== 'contem' && obtido.split('\n').length !== esperado.split('\n').length) {
-        mensagem = `A saída esperada tem ${esperado.split('\n').length} linha(s) e a sua tem ${obtido.split('\n').length}. ` +
+        mensagem =
+          `A saída esperada tem ${esperado.split('\n').length} linha(s) e a sua tem ${obtido.split('\n').length}. ` +
           'Lembre: o texto que você coloca dentro de input() não conta, só o que sai com print().';
       } else if (teste.modo === 'contem') {
         mensagem = 'A saída precisa conter, nesta ordem, as linhas esperadas.';
@@ -148,13 +163,19 @@ export function avaliarTeste(teste, r) {
   for (const [nome, conteudo] of Object.entries(teste.arquivosEsperados || {})) {
     const lido = r.arquivos ? r.arquivos[nome] : null;
     if (lido === null || lido === undefined) {
-      return { passou: false, motivo: 'arquivo', mensagem: `O programa deveria ter criado o arquivo ${nome}, mas ele não existe.` };
+      return {
+        passou: false,
+        motivo: 'arquivo',
+        mensagem: `O programa deveria ter criado o arquivo ${nome}, mas ele não existe.`,
+      };
     }
     if (normalizarSaida(lido) !== normalizarSaida(conteudo)) {
       return {
-        passou: false, motivo: 'arquivo',
+        passou: false,
+        motivo: 'arquivo',
         mensagem: `O conteúdo do arquivo ${nome} ficou diferente do esperado.`,
-        esperado: normalizarSaida(conteudo), obtido: normalizarSaida(lido),
+        esperado: normalizarSaida(conteudo),
+        obtido: normalizarSaida(lido),
       };
     }
   }
@@ -164,5 +185,5 @@ export function avaliarTeste(teste, r) {
 
 /** Junta os eventos do harness (saida, pergunta, entrada, aviso) em um texto só, como num terminal. */
 export function eventosParaTexto(eventos) {
-  return (eventos || []).map((e) => e[1]).join('');
+  return (eventos || []).map(e => e[1]).join('');
 }

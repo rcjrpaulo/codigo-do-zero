@@ -2,9 +2,29 @@
 // Padrão: tudo só da própria origem. Domínios do Google só entram quando AdSense/GA4 estão configurados.
 
 const GOOGLE_ADS = {
-  script: ['https://pagead2.googlesyndication.com', 'https://*.googlesyndication.com', 'https://*.doubleclick.net', 'https://www.googletagservices.com', 'https://*.adtrafficquality.google', 'https://www.google.com', 'https://www.gstatic.com'],
-  frame: ['https://googleads.g.doubleclick.net', 'https://*.googlesyndication.com', 'https://*.doubleclick.net', 'https://www.google.com', 'https://*.adtrafficquality.google'],
-  connect: ['https://*.googlesyndication.com', 'https://*.doubleclick.net', 'https://*.adtrafficquality.google', 'https://www.google.com', 'https://*.google.com'],
+  script: [
+    'https://pagead2.googlesyndication.com',
+    'https://*.googlesyndication.com',
+    'https://*.doubleclick.net',
+    'https://www.googletagservices.com',
+    'https://*.adtrafficquality.google',
+    'https://www.google.com',
+    'https://www.gstatic.com',
+  ],
+  frame: [
+    'https://googleads.g.doubleclick.net',
+    'https://*.googlesyndication.com',
+    'https://*.doubleclick.net',
+    'https://www.google.com',
+    'https://*.adtrafficquality.google',
+  ],
+  connect: [
+    'https://*.googlesyndication.com',
+    'https://*.doubleclick.net',
+    'https://*.adtrafficquality.google',
+    'https://www.google.com',
+    'https://*.google.com',
+  ],
   img: ['https:'],
 };
 const GOOGLE_GA = {
@@ -38,7 +58,7 @@ export function montarCsp(config, op = {}) {
     connect.push(...GOOGLE_GA.connect);
     img.push(...GOOGLE_GA.img);
   }
-  const unico = (l) => [...new Set(l)].join(' ');
+  const unico = l => [...new Set(l)].join(' ');
   const diretivas = [
     "default-src 'self'",
     `script-src ${unico(script)}`,

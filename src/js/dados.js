@@ -1,6 +1,20 @@
 // Página "Meu progresso" e botão "Apagar meus dados deste aparelho".
-import { resumoDoCurso, calcularSequencia, exportarProgresso, importarProgresso, juntarProgressos, LIMITES } from './nucleo/progresso.js';
-import { lerProgresso, gravarProgresso, todosOsRascunhos, gravarRascunho, lerRascunho, apagarTudo } from './armazenamento.js';
+import {
+  resumoDoCurso,
+  calcularSequencia,
+  exportarProgresso,
+  importarProgresso,
+  juntarProgressos,
+  LIMITES,
+} from './nucleo/progresso.js';
+import {
+  lerProgresso,
+  gravarProgresso,
+  todosOsRascunhos,
+  gravarRascunho,
+  lerRascunho,
+  apagarTudo,
+} from './armazenamento.js';
 import { carregarMapa } from './mapa.js';
 
 const BASE = document.documentElement.dataset.base || '';
@@ -10,12 +24,21 @@ export function iniciarApagar() {
     const abrir = caixa.querySelector('[data-apagar]');
     const confirmar = caixa.querySelector('[data-confirmar]');
     const status = caixa.querySelector('[data-apagar-status]');
-    abrir.addEventListener('click', () => { confirmar.hidden = false; status.textContent = ''; caixa.querySelector('[data-apagar-nao]').focus(); });
-    caixa.querySelector('[data-apagar-nao]').addEventListener('click', () => { confirmar.hidden = true; abrir.focus(); });
+    abrir.addEventListener('click', () => {
+      confirmar.hidden = false;
+      status.textContent = '';
+      caixa.querySelector('[data-apagar-nao]').focus();
+    });
+    caixa.querySelector('[data-apagar-nao]').addEventListener('click', () => {
+      confirmar.hidden = true;
+      abrir.focus();
+    });
     caixa.querySelector('[data-apagar-sim]').addEventListener('click', () => {
       const n = apagarTudo();
       confirmar.hidden = true;
-      status.textContent = n ? 'Pronto. Tudo o que este site guardou neste navegador foi apagado.' : 'Não havia nada guardado por este site neste navegador.';
+      status.textContent = n
+        ? 'Pronto. Tudo o que este site guardou neste navegador foi apagado.'
+        : 'Não havia nada guardado por este site neste navegador.';
       abrir.focus();
     });
   }
@@ -28,25 +51,46 @@ async function pintar() {
   if (!mapa) return;
   const r = resumoDoCurso(progresso, mapa);
   const seq = calcularSequencia(progresso.dias);
-  const por = (nome, texto) => { const e = raiz.querySelector(`[data-p="${nome}"]`); if (e) e.textContent = texto; };
+  const por = (nome, texto) => {
+    const e = raiz.querySelector(`[data-p="${nome}"]`);
+    if (e) e.textContent = texto;
+  };
   por('percentual', `${r.percentual}%`);
   por('aulas', `${r.aulasConcluidas}/${r.aulasPublicadas}`);
   por('exercicios', `${r.exerciciosFeitos}/${r.exerciciosTotal}`);
   por('sequencia', String(seq.atual));
   por('melhor', String(seq.melhor));
   const barra = raiz.querySelector('[data-p="barra"]');
-  if (barra) { barra.value = r.percentual; barra.textContent = `${r.percentual}%`; }
+  if (barra) {
+    barra.value = r.percentual;
+    barra.textContent = `${r.percentual}%`;
+  }
   let frase = 'Você ainda não resolveu nenhum exercício neste aparelho. Que tal começar agora?';
   if (r.completo) frase = 'Você concluiu todas as aulas publicadas. O certificado está liberado.';
-  else if (r.exerciciosFeitos > 0) frase = seq.estudouHoje ? 'Você já estudou hoje. Bom trabalho!' : seq.atual > 0 ? 'Estude hoje para manter a sua sequência de dias.' : 'Bom ter você de volta. Continue de onde parou.';
+  else if (r.exerciciosFeitos > 0)
+    frase = seq.estudouHoje
+      ? 'Você já estudou hoje. Bom trabalho!'
+      : seq.atual > 0
+        ? 'Estude hoje para manter a sua sequência de dias.'
+        : 'Bom ter você de volta. Continue de onde parou.';
   por('frase', frase);
   const continuar = raiz.querySelector('[data-p="continuar"]');
   if (continuar) {
-    if (r.completo) { continuar.textContent = 'Gerar meu certificado'; continuar.href = `${BASE}/certificado/`; }
-    else if (r.continuar) { continuar.textContent = r.exerciciosFeitos > 0 ? 'Continuar de onde parei' : 'Começar pela primeira aula'; continuar.href = `${BASE}/python/${r.continuar}/`; }
+    if (r.completo) {
+      continuar.textContent = 'Gerar meu certificado';
+      continuar.href = `${BASE}/certificado/`;
+    } else if (r.continuar) {
+      continuar.textContent = r.exerciciosFeitos > 0 ? 'Continuar de onde parei' : 'Começar pela primeira aula';
+      continuar.href = `${BASE}/python/${r.continuar}/`;
+    }
   }
-  const extrasFeitos = mapa.extras.filter((id) => progresso.exercicios[id]?.ok).length;
-  por('extras', extrasFeitos ? `Você resolveu ${extrasFeitos} de ${mapa.extras.length} exercícios extras.` : `Você ainda não resolveu exercícios extras. Há ${mapa.extras.length} esperando.`);
+  const extrasFeitos = mapa.extras.filter(id => progresso.exercicios[id]?.ok).length;
+  por(
+    'extras',
+    extrasFeitos
+      ? `Você resolveu ${extrasFeitos} de ${mapa.extras.length} exercícios extras.`
+      : `Você ainda não resolveu exercícios extras. Há ${mapa.extras.length} esperando.`
+  );
 }
 
 function baixar(nome, texto) {
@@ -66,18 +110,35 @@ export function iniciarProgresso() {
   const status = raiz.querySelector('[data-status-arquivo]');
   raiz.querySelector('[data-exportar]').addEventListener('click', () => {
     const agora = new Date();
-    baixar(`codigo-do-zero-progresso-${agora.toISOString().slice(0, 10)}.json`, exportarProgresso(lerProgresso(), agora, todosOsRascunhos()));
+    baixar(
+      `codigo-do-zero-progresso-${agora.toISOString().slice(0, 10)}.json`,
+      exportarProgresso(lerProgresso(), agora, todosOsRascunhos())
+    );
     status.textContent = 'Arquivo de progresso gerado. Guarde em um lugar seguro.';
   });
   const entrada = raiz.querySelector('[data-importar]');
   entrada.addEventListener('change', async () => {
     const arquivo = entrada.files && entrada.files[0];
     if (!arquivo) return;
-    if (arquivo.size > LIMITES.tamanhoArquivo * 4) { entrada.value = ''; status.textContent = 'Importação recusada: o arquivo é grande demais para ser um progresso do Código do Zero.'; return; }
+    if (arquivo.size > LIMITES.tamanhoArquivo * 4) {
+      entrada.value = '';
+      status.textContent = 'Importação recusada: o arquivo é grande demais para ser um progresso do Código do Zero.';
+      return;
+    }
     let texto;
-    try { texto = await arquivo.text(); } catch { status.textContent = 'Não foi possível ler o arquivo.'; return; } finally { entrada.value = ''; }
+    try {
+      texto = await arquivo.text();
+    } catch {
+      status.textContent = 'Não foi possível ler o arquivo.';
+      return;
+    } finally {
+      entrada.value = '';
+    }
     const r = importarProgresso(texto);
-    if (!r.ok) { status.textContent = `Importação recusada: ${r.motivo}`; return; }
+    if (!r.ok) {
+      status.textContent = `Importação recusada: ${r.motivo}`;
+      return;
+    }
     gravarProgresso(juntarProgressos(lerProgresso(), r.progresso));
     let rascunhos = 0;
     for (const [id, codigo] of Object.entries(r.rascunhos)) {

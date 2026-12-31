@@ -4,25 +4,53 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 class ArmazenamentoFalso {
-  constructor() { this.mapa = new Map(); }
-  get length() { return this.mapa.size; }
-  key(i) { return [...this.mapa.keys()][i] ?? null; }
-  getItem(k) { return this.mapa.has(k) ? this.mapa.get(k) : null; }
-  setItem(k, v) { this.mapa.set(String(k), String(v)); }
-  removeItem(k) { this.mapa.delete(k); }
-  clear() { throw new Error('localStorage.clear() não pode ser chamado: apagaria dados de outros sites da mesma origem'); }
+  constructor() {
+    this.mapa = new Map();
+  }
+  get length() {
+    return this.mapa.size;
+  }
+  key(i) {
+    return [...this.mapa.keys()][i] ?? null;
+  }
+  getItem(k) {
+    return this.mapa.has(k) ? this.mapa.get(k) : null;
+  }
+  setItem(k, v) {
+    this.mapa.set(String(k), String(v));
+  }
+  removeItem(k) {
+    this.mapa.delete(k);
+  }
+  clear() {
+    throw new Error('localStorage.clear() não pode ser chamado: apagaria dados de outros sites da mesma origem');
+  }
 }
 
 const eventos = [];
 globalThis.window = { localStorage: new ArmazenamentoFalso() };
-globalThis.document = { dispatchEvent: (e) => { eventos.push(e.type); return true; } };
+globalThis.document = {
+  dispatchEvent: e => {
+    eventos.push(e.type);
+    return true;
+  },
+};
 const a = await import('../src/js/armazenamento.js');
 const ls = () => globalThis.window.localStorage;
 
-beforeEach(() => { globalThis.window.localStorage = new ArmazenamentoFalso(); eventos.length = 0; });
+beforeEach(() => {
+  globalThis.window.localStorage = new ArmazenamentoFalso();
+  eventos.length = 0;
+});
 
 test('todas as chaves gravadas começam com o prefixo cdz:', () => {
-  a.gravarProgresso({ v: 1, exercicios: { 'aula-a.um': { ok: true, t: 1, em: '2026-12-30' } }, quizzes: {}, dias: ['2026-12-30'], ultima: 'aula-a' });
+  a.gravarProgresso({
+    v: 1,
+    exercicios: { 'aula-a.um': { ok: true, t: 1, em: '2026-12-30' } },
+    quizzes: {},
+    dias: ['2026-12-30'],
+    ultima: 'aula-a',
+  });
   a.gravarRascunho('aula-a.um', 'print(1)');
   a.gravarNome('Maria');
   a.gravarConsentimento(false, true);
@@ -49,8 +77,17 @@ test('apagarTudo remove só as chaves do site e deixa as dos vizinhos de origem'
 });
 
 test('valores hostis escritos por outro site da mesma origem são descartados ou limpos', () => {
-  ls().setItem('cdz:progresso', '{"v":1,"exercicios":{"<img src=x onerror=alert(1)>":{"ok":true,"t":1},"__proto__":{"ok":true,"t":1},"aula-a.um":{"ok":true,"t":1,"em":"<script>"}},"dias":["<svg/onload=alert(1)>"],"ultima":"javascript:alert(1)"}');
-  assert.deepEqual(a.lerProgresso(), { v: 1, exercicios: { 'aula-a.um': { ok: true, t: 1, em: null } }, quizzes: {}, dias: [], ultima: null });
+  ls().setItem(
+    'cdz:progresso',
+    '{"v":1,"exercicios":{"<img src=x onerror=alert(1)>":{"ok":true,"t":1},"__proto__":{"ok":true,"t":1},"aula-a.um":{"ok":true,"t":1,"em":"<script>"}},"dias":["<svg/onload=alert(1)>"],"ultima":"javascript:alert(1)"}'
+  );
+  assert.deepEqual(a.lerProgresso(), {
+    v: 1,
+    exercicios: { 'aula-a.um': { ok: true, t: 1, em: null } },
+    quizzes: {},
+    dias: [],
+    ultima: null,
+  });
   ls().setItem('cdz:progresso', 'isto não é JSON');
   assert.deepEqual(a.lerProgresso().exercicios, {});
   ls().setItem('cdz:progresso', '"só um texto"');
@@ -62,7 +99,14 @@ test('valores hostis escritos por outro site da mesma origem são descartados ou
   assert.ok(!/[<>\n]/.test(a.lerNome()));
   assert.ok(a.lerNome().length <= 60);
 
-  for (const ruim of ['{"v":1,"anuncios":"sim","estatisticas":true}', '{"v":2,"anuncios":true,"estatisticas":true}', '[true,true]', 'true', '{"anuncios":true,"estatisticas":true}', 'x'.repeat(600)]) {
+  for (const ruim of [
+    '{"v":1,"anuncios":"sim","estatisticas":true}',
+    '{"v":2,"anuncios":true,"estatisticas":true}',
+    '[true,true]',
+    'true',
+    '{"anuncios":true,"estatisticas":true}',
+    'x'.repeat(600),
+  ]) {
     ls().setItem('cdz:consentimento', ruim);
     assert.equal(a.lerConsentimento(), null, ruim);
   }
@@ -90,7 +134,23 @@ test('rascunhos: id inválido não vira chave; texto grande demais é recusado',
 });
 
 test('sem localStorage (modo privado ou bloqueado) nada quebra', () => {
-  globalThis.window.localStorage = { get length() { throw new Error('bloqueado'); }, getItem() { throw new Error('bloqueado'); }, setItem() { throw new Error('bloqueado'); }, removeItem() { throw new Error('bloqueado'); }, key() { throw new Error('bloqueado'); } };
+  globalThis.window.localStorage = {
+    get length() {
+      throw new Error('bloqueado');
+    },
+    getItem() {
+      throw new Error('bloqueado');
+    },
+    setItem() {
+      throw new Error('bloqueado');
+    },
+    removeItem() {
+      throw new Error('bloqueado');
+    },
+    key() {
+      throw new Error('bloqueado');
+    },
+  };
   assert.deepEqual(a.lerProgresso().exercicios, {});
   assert.equal(a.gravarProgresso({ v: 1 }), false);
   assert.equal(a.lerRascunho('aula-a.um'), null);
@@ -100,7 +160,9 @@ test('sem localStorage (modo privado ou bloqueado) nada quebra', () => {
 
 test('sem poder remover (armazenamento só de leitura) o site segue; id inválido e data estranha são ignorados', () => {
   ls().setItem('cdz:nome', 'Ana');
-  ls().removeItem = () => { throw new Error('só leitura'); };
+  ls().removeItem = () => {
+    throw new Error('só leitura');
+  };
   assert.equal(a.apagarTudo(), 1);
   assert.equal(a.lerNome(), 'Ana');
   assert.equal(a.lerRascunho('../x'), null);

@@ -15,8 +15,13 @@ let seq = 0;
 const ouvintes = new Set();
 
 /** Estados: 'livre' | 'carregando' | 'rodando' */
-export function aoMudarEstado(fn) { ouvintes.add(fn); return () => ouvintes.delete(fn); }
-function avisar(estado) { for (const fn of ouvintes) fn(estado); }
+export function aoMudarEstado(fn) {
+  ouvintes.add(fn);
+  return () => ouvintes.delete(fn);
+}
+function avisar(estado) {
+  for (const fn of ouvintes) fn(estado);
+}
 export const ocupado = () => atual !== null;
 export const pythonCarregado = () => carregado;
 
@@ -54,15 +59,23 @@ function estourouTempo() {
 function aoReceber(ev) {
   const msg = ev.data;
   if (!msg || typeof msg !== 'object') return;
-  if (msg.tipo === 'carregando') { avisar('carregando'); return; }
-  if (msg.tipo === 'pronto') { carregado = true; avisar('rodando'); return; }
+  if (msg.tipo === 'carregando') {
+    avisar('carregando');
+    return;
+  }
+  if (msg.tipo === 'pronto') {
+    carregado = true;
+    avisar('rodando');
+    return;
+  }
   const tarefa = atual;
   if (!tarefa || msg.id !== tarefa.id) return;
   if (msg.tipo === 'inicio') {
     clearTimeout(tarefa.timer);
     tarefa.timer = setTimeout(estourouTempo, tarefa.tempoMs);
   } else if (msg.tipo === 'eventos') {
-    if (tarefa.aoEvento && Array.isArray(msg.eventos)) for (const e of msg.eventos) tarefa.aoEvento(String(e[0]), String(e[1]));
+    if (tarefa.aoEvento && Array.isArray(msg.eventos))
+      for (const e of msg.eventos) tarefa.aoEvento(String(e[0]), String(e[1]));
   } else if (msg.tipo === 'teste') {
     clearTimeout(tarefa.timer);
     tarefa.resultados[msg.indice] = msg.resultado;
@@ -78,7 +91,7 @@ function aoReceber(ev) {
 
 function enviar(tarefa, mensagem) {
   if (atual) return Promise.resolve(tarefa.tipo === 'rodar' ? { ocupado: true } : []);
-  return new Promise((resolver) => {
+  return new Promise(resolver => {
     atual = { ...tarefa, id: ++seq, resolver, timer: null };
     if (!worker) {
       try {
@@ -92,7 +105,12 @@ function enviar(tarefa, mensagem) {
       worker.onerror = () => {
         const t = atual;
         matar();
-        if (t) concluir(t.tipo === 'rodar' ? { falha: true, mensagem: 'O Python não pôde ser carregado.' } : completarTestes(t, { falha: true, mensagem: 'O Python não pôde ser carregado.' }));
+        if (t)
+          concluir(
+            t.tipo === 'rodar'
+              ? { falha: true, mensagem: 'O Python não pôde ser carregado.' }
+              : completarTestes(t, { falha: true, mensagem: 'O Python não pôde ser carregado.' })
+          );
       };
     }
     avisar(carregado ? 'rodando' : 'carregando');
@@ -107,7 +125,10 @@ export function rodar(pedido, { aoEvento, tempoMs = LIMITE_RODAR_MS } = {}) {
 
 /** Roda vários pedidos (um por teste). Resolve com a lista de resultados, na mesma ordem. */
 export function testar(pedidos, { aoTeste, tempoMs = LIMITE_TESTE_MS } = {}) {
-  return enviar({ tipo: 'testar', aoTeste, tempoMs, resultados: [], total: pedidos.length }, { tipo: 'testar', pedidos });
+  return enviar(
+    { tipo: 'testar', aoTeste, tempoMs, resultados: [], total: pedidos.length },
+    { tipo: 'testar', pedidos }
+  );
 }
 
 /** Interrompe o que estiver rodando (inclusive laço infinito). */

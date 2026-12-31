@@ -12,9 +12,16 @@ let carregouAds = false;
 let carregouGa = false;
 
 window.dataLayer = window.dataLayer || [];
-function gtag() { window.dataLayer.push(arguments); } // eslint-disable-line prefer-rest-params
+function gtag() {
+  window.dataLayer.push(arguments);
+} // eslint-disable-line prefer-rest-params
 // Consent Mode v2: tudo negado por padrão. Isto só escreve em uma lista local; nenhuma requisição sai daqui.
-gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'denied' });
+gtag('consent', 'default', {
+  ad_storage: 'denied',
+  ad_user_data: 'denied',
+  ad_personalization: 'denied',
+  analytics_storage: 'denied',
+});
 
 function script(src) {
   const s = document.createElement('script');
@@ -36,14 +43,22 @@ function aplicar(c) {
   if (estatisticas && !carregouGa) {
     carregouGa = true;
     gtag('js', new Date());
-    gtag('config', GA, { anonymize_ip: true, cookie_prefix: 'cdz', cookie_path: BASE || '/', allow_google_signals: false, allow_ad_personalization_signals: false });
+    gtag('config', GA, {
+      anonymize_ip: true,
+      cookie_prefix: 'cdz',
+      cookie_path: BASE || '/',
+      allow_google_signals: false,
+      allow_ad_personalization_signals: false,
+    });
     script(`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA)}`);
   }
   if (anuncios && !carregouAds) {
     carregouAds = true;
     window.adsbygoogle = window.adsbygoogle || [];
     if (NPA) window.adsbygoogle.requestNonPersonalizedAds = 1;
-    const s = script(`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(ADS)}`);
+    const s = script(
+      `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(ADS)}`
+    );
     s.crossOrigin = 'anonymous';
     for (const espaco of document.querySelectorAll('.ad-slot[data-ad-slot]')) {
       if (!/^\d{6,20}$/.test(espaco.dataset.adSlot)) continue;
@@ -64,7 +79,8 @@ function apagarCookiesDeEstatistica() {
   for (const par of document.cookie.split(';')) {
     const nome = par.split('=')[0].trim();
     if (!nome.startsWith('cdz_ga')) continue;
-    for (const caminho of new Set([BASE || '/', '/'])) document.cookie = `${nome}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=${caminho}`;
+    for (const caminho of new Set([BASE || '/', '/']))
+      document.cookie = `${nome}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=${caminho}`;
   }
 }
 
@@ -77,7 +93,10 @@ function el(tag, classe, texto) {
 
 let painel = null;
 function abrir() {
-  if (painel) { painel.querySelector('button').focus(); return; }
+  if (painel) {
+    painel.querySelector('button').focus();
+    return;
+  }
   const atual = lerConsentimento();
   painel = el('section', 'consentimento');
   painel.setAttribute('role', 'dialog');
@@ -85,8 +104,17 @@ function abrir() {
   painel.setAttribute('aria-labelledby', 'consentimento-titulo');
   const titulo = el('h2', '', 'Sua privacidade');
   titulo.id = 'consentimento-titulo';
-  const usos = [ADS ? 'mostrar anúncios (que mantêm o site gratuito)' : '', GA ? 'saber quais páginas são mais usadas' : ''].filter(Boolean).join(' e ');
-  const texto = el('p', '', `O site funciona sem cadastro e o seu código não sai do aparelho. Com a sua permissão, usamos serviços do Google para ${usos}. Nada disso é carregado antes de você escolher, e recusar não tira nenhum recurso. `);
+  const usos = [
+    ADS ? 'mostrar anúncios (que mantêm o site gratuito)' : '',
+    GA ? 'saber quais páginas são mais usadas' : '',
+  ]
+    .filter(Boolean)
+    .join(' e ');
+  const texto = el(
+    'p',
+    '',
+    `O site funciona sem cadastro e o seu código não sai do aparelho. Com a sua permissão, usamos serviços do Google para ${usos}. Nada disso é carregado antes de você escolher, e recusar não tira nenhum recurso. `
+  );
   const link = el('a', '', 'Política de Privacidade');
   link.href = `${BASE}/privacidade/`;
   texto.append(link, '.');
@@ -131,7 +159,12 @@ function abrir() {
   recusar.addEventListener('click', () => decidir(false, false));
   aceitar.addEventListener('click', () => decidir(!!ADS, !!GA));
   escolher.addEventListener('click', () => {
-    if (opcoes.hidden) { opcoes.hidden = false; escolher.textContent = 'Salvar escolhas'; (caixas.anuncios || caixas.estatisticas).focus(); return; }
+    if (opcoes.hidden) {
+      opcoes.hidden = false;
+      escolher.textContent = 'Salvar escolhas';
+      (caixas.anuncios || caixas.estatisticas).focus();
+      return;
+    }
     decidir(!!(caixas.anuncios && caixas.anuncios.checked), !!(caixas.estatisticas && caixas.estatisticas.checked));
   });
 
@@ -143,5 +176,6 @@ export function iniciar() {
   if (!ADS && !GA) return;
   for (const b of document.querySelectorAll('[data-abrir-consentimento]')) b.addEventListener('click', abrir);
   const c = lerConsentimento();
-  if (c) aplicar(c); else abrir();
+  if (c) aplicar(c);
+  else abrir();
 }

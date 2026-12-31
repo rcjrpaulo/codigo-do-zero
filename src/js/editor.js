@@ -54,7 +54,9 @@ export function criarEditor(op = {}) {
       // Texto vazio = só apagar a seleção ("insertText" com texto vazio apaga caracteres a mais no Chrome).
       if (texto === '') ok = area.selectionStart === area.selectionEnd || document.execCommand('delete');
       else ok = document.execCommand('insertText', false, texto);
-    } catch { ok = false; }
+    } catch {
+      ok = false;
+    }
     if (!ok) {
       area.setRangeText(texto, area.selectionStart, area.selectionEnd, 'end');
       area.dispatchEvent(new Event('input', { bubbles: true }));
@@ -71,20 +73,33 @@ export function criarEditor(op = {}) {
 
   function recuarBloco(tirar) {
     const { inicio, fim, texto } = linhasSelecionadas();
-    const novo = texto.split('\n').map((l) => (tirar ? l.replace(/^( {1,4}|\t)/, '') : RECUO + l)).join('\n');
+    const novo = texto
+      .split('\n')
+      .map(l => (tirar ? l.replace(/^( {1,4}|\t)/, '') : RECUO + l))
+      .join('\n');
     area.setSelectionRange(inicio, fim);
     inserir(novo);
     area.setSelectionRange(inicio, inicio + novo.length);
   }
 
-  area.addEventListener('keydown', (ev) => {
+  area.addEventListener('keydown', ev => {
     if (ev.isComposing) return;
-    if (ev.key === 'Escape') { sairComTab = true; return; }
+    if (ev.key === 'Escape') {
+      sairComTab = true;
+      return;
+    }
     if (ev.key === 'Tab' && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
-      if (sairComTab) { sairComTab = false; return; } // deixa o foco sair do editor
+      if (sairComTab) {
+        sairComTab = false;
+        return;
+      } // deixa o foco sair do editor
       ev.preventDefault();
       if (ev.shiftKey) recuarBloco(true);
-      else if (area.selectionStart !== area.selectionEnd && area.value.slice(area.selectionStart, area.selectionEnd).includes('\n')) recuarBloco(false);
+      else if (
+        area.selectionStart !== area.selectionEnd &&
+        area.value.slice(area.selectionStart, area.selectionEnd).includes('\n')
+      )
+        recuarBloco(false);
       else {
         const coluna = area.selectionStart - (area.value.lastIndexOf('\n', area.selectionStart - 1) + 1);
         inserir(' '.repeat(4 - (coluna % 4)));
@@ -130,17 +145,31 @@ export function criarEditor(op = {}) {
   return {
     el: raiz,
     area,
-    get valor() { return area.value; },
-    set valor(v) { area.value = String(v ?? ''); marca.hidden = true; atualizar(); },
-    focar() { area.focus(); },
+    get valor() {
+      return area.value;
+    },
+    set valor(v) {
+      area.value = String(v ?? '');
+      marca.hidden = true;
+      atualizar();
+    },
+    focar() {
+      area.focus();
+    },
     /** Destaca a linha do erro (1 = primeira). */
     marcarLinha(n) {
-      if (!Number.isInteger(n) || n < 1) { marca.hidden = true; return; }
+      if (!Number.isInteger(n) || n < 1) {
+        marca.hidden = true;
+        return;
+      }
       const estilo = window.getComputedStyle(area);
       const altura = parseFloat(estilo.lineHeight) || 24;
       const topo = parseFloat(estilo.paddingTop) || 0;
       const y = topo + (n - 1) * altura - area.scrollTop;
-      if (y < 0 || y > area.clientHeight - altura / 2) { marca.hidden = true; return; }
+      if (y < 0 || y > area.clientHeight - altura / 2) {
+        marca.hidden = true;
+        return;
+      }
       marca.style.top = `${y}px`;
       marca.style.height = `${altura}px`;
       marca.hidden = false;

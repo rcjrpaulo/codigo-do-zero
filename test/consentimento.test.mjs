@@ -7,16 +7,23 @@ import { construir, LIGADO } from './apoio/mini-site.mjs';
 const site = construir('consentimento', { config: LIGADO });
 assert.equal(site.codigo, 0, site.texto);
 const GUIAS = site.pagina('guias');
-const escolha = (anuncios, estatisticas) => ({ 'cdz:consentimento': JSON.stringify({ v: 1, anuncios, estatisticas, em: '' }) });
+const escolha = (anuncios, estatisticas) => ({
+  'cdz:consentimento': JSON.stringify({ v: 1, anuncios, estatisticas, em: '' }),
+});
 
 async function abrir(html = GUIAS, op) {
   const pg = abrirPagina(html, op);
   (await pg.importar('consentimento.js')).iniciar();
-  pg.botao = (nome) => pg.$$('.consentimento button').find((b) => b.textContent === nome);
-  pg.consentido = () => [...pg.window.dataLayer].filter((x) => x[0] === 'consent').at(-1)[2];
+  pg.botao = nome => pg.$$('.consentimento button').find(b => b.textContent === nome);
+  pg.consentido = () => [...pg.window.dataLayer].filter(x => x[0] === 'consent').at(-1)[2];
   return pg;
 }
-const NEGADO = { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'denied' };
+const NEGADO = {
+  ad_storage: 'denied',
+  ad_user_data: 'denied',
+  ad_personalization: 'denied',
+  analytics_storage: 'denied',
+};
 
 test('primeira visita: pergunta, não carrega nada de terceiros e não deixa caixa pré-marcada', async () => {
   const pg = await abrir();
@@ -24,10 +31,20 @@ test('primeira visita: pergunta, não carrega nada de terceiros e não deixa cai
   assert.deepEqual(pg.consentido(), NEGADO);
   const painel = pg.$('.consentimento');
   assert.equal(painel.getAttribute('role'), 'dialog');
-  assert.match(painel.textContent, /mostrar anúncios \(que mantêm o site gratuito\) e saber quais páginas são mais usadas/);
+  assert.match(
+    painel.textContent,
+    /mostrar anúncios \(que mantêm o site gratuito\) e saber quais páginas são mais usadas/
+  );
   assert.equal(painel.querySelector('a').getAttribute('href'), '/codigo-do-zero/privacidade/');
-  assert.deepEqual(pg.$$('.consentimento input').map((i) => i.checked), [false, false]);
-  assert.equal(pg.botao('Recusar tudo').className, pg.botao('Aceitar tudo').className, 'recusar tem o mesmo destaque de aceitar');
+  assert.deepEqual(
+    pg.$$('.consentimento input').map(i => i.checked),
+    [false, false]
+  );
+  assert.equal(
+    pg.botao('Recusar tudo').className,
+    pg.botao('Aceitar tudo').className,
+    'recusar tem o mesmo destaque de aceitar'
+  );
 });
 
 test('recusar: nada carrega e a escolha fica guardada para a próxima visita', async () => {
@@ -49,13 +66,22 @@ test('aceitar tudo: carrega os dois serviços uma vez só, com anúncio não per
     'https://www.googletagmanager.com/gtag/js?id=G-ABCDE12345',
     'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1234567890123456',
   ]);
-  assert.deepEqual(pg.consentido(), { ad_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'denied', analytics_storage: 'granted' });
+  assert.deepEqual(pg.consentido(), {
+    ad_storage: 'granted',
+    ad_user_data: 'granted',
+    ad_personalization: 'denied',
+    analytics_storage: 'granted',
+  });
   assert.equal(pg.window.adsbygoogle.requestNonPersonalizedAds, 1);
   const anuncio = pg.$('.ad-slot ins.adsbygoogle');
   assert.deepEqual([anuncio.dataset.adClient, anuncio.dataset.adSlot], ['ca-pub-1234567890123456', '1234567890']);
   assert.equal(pg.$('.ad-slot').hidden, false);
   pg.clicar('[data-abrir-consentimento]');
-  assert.deepEqual(pg.$$('.consentimento input').map((i) => i.checked), [true, true], 'reabrir mostra a escolha feita');
+  assert.deepEqual(
+    pg.$$('.consentimento input').map(i => i.checked),
+    [true, true],
+    'reabrir mostra a escolha feita'
+  );
   pg.clicar(pg.botao('Aceitar tudo'));
   assert.equal(pg.scriptsExternos().length, 2);
   assert.equal(pg.recargas, 0);
@@ -76,7 +102,10 @@ test('escolher: dá para aceitar só estatísticas', async () => {
 });
 
 test('voltar atrás: apaga os cookies de estatística, recarrega a página e não reativa nada', async () => {
-  const pg = await abrir(GUIAS, { guardado: escolha(true, true), url: 'https://rcjrpaulo.github.io/codigo-do-zero/guias/' });
+  const pg = await abrir(GUIAS, {
+    guardado: escolha(true, true),
+    url: 'https://rcjrpaulo.github.io/codigo-do-zero/guias/',
+  });
   pg.document.cookie = 'cdz_ga=1; path=/codigo-do-zero';
   pg.document.cookie = 'cdz_ga_ABC=1; path=/';
   pg.document.cookie = 'outro=1; path=/';
@@ -108,9 +137,11 @@ test('site só com estatísticas ou só com anúncios pergunta apenas o que usa'
   soGa.$('input').checked = true;
   soGa.clicar(soGa.botao('Salvar escolhas'));
   assert.equal(soGa.scriptsExternos().length, 1);
-  assert.equal([...soGa.window.dataLayer].find((x) => x[0] === 'config')[2].cookie_path, '/');
+  assert.equal([...soGa.window.dataLayer].find(x => x[0] === 'config')[2].cookie_path, '/');
 
-  const soAds = await abrir('<html data-ads="ca-pub-1234567890123456"><body><div class="ad-slot" data-ad-slot="123456" hidden></div><div class="ad-slot" data-ad-slot="1&quot;><script>" hidden></div></body></html>');
+  const soAds = await abrir(
+    '<html data-ads="ca-pub-1234567890123456"><body><div class="ad-slot" data-ad-slot="123456" hidden></div><div class="ad-slot" data-ad-slot="1&quot;><script>" hidden></div></body></html>'
+  );
   assert.match(soAds.$('.consentimento').textContent, /Google AdSense\./);
   soAds.clicar(soAds.botao('Escolher'));
   soAds.$('input').checked = true;
@@ -118,7 +149,10 @@ test('site só com estatísticas ou só com anúncios pergunta apenas o que usa'
   assert.equal(soAds.consentido().ad_personalization, 'granted');
   assert.equal(soAds.window.adsbygoogle.requestNonPersonalizedAds, undefined);
   assert.equal(soAds.$$('ins').length, 1, 'código de anúncio fora do formato é ignorado');
-  const denovo = await abrir('<html data-ads="ca-pub-1234567890123456"><body><button data-abrir-consentimento>p</button></body></html>', { guardado: escolha(true, false) });
+  const denovo = await abrir(
+    '<html data-ads="ca-pub-1234567890123456"><body><button data-abrir-consentimento>p</button></body></html>',
+    { guardado: escolha(true, false) }
+  );
   denovo.document.cookie = 'cdz_ga=1; path=/';
   denovo.clicar('[data-abrir-consentimento]');
   denovo.clicar(denovo.botao('Recusar tudo'));
