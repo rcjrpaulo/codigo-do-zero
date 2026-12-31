@@ -5,9 +5,8 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Padrão mínimo para todo o fluxo; cada job pede só o que precisa.
-permissions:
-  contents: read
+# Nenhuma permissão por padrão; cada job declara só o que usa.
+permissions: {}
 
 concurrency:
   group: pages
@@ -17,6 +16,7 @@ jobs:
   construir:
     name: Validar, testar e construir
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -25,12 +25,16 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
       - name: Instalar dependências (exatamente as do package-lock.json)
-        run: npm ci
+        run: npm ci --ignore-scripts
       - name: Auditoria de dependências (falha com vulnerabilidade alta ou crítica)
         run: npm audit --audit-level=high
+      - name: Lint
+        run: npm run lint
+      - name: Formatação
+        run: npm run format:check
       - name: Validar o conteúdo (roda todas as soluções e exemplos no Pyodide)
         run: npm run validar
       - name: Testes, com cobertura mínima de 99%
@@ -43,11 +47,14 @@ jobs:
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist
+          # Necessário para publicar .well-known/security.txt e .nojekyll
+          include-hidden-files: true
 
   publicar:
     name: Publicar
     needs: construir
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       pages: write
       id-token: write

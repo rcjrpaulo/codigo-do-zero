@@ -6,3 +6,4 @@ dist-*/
 .chrome-teste/
 test/.tmp/
 coverage/
+.claude/settings.local.json
