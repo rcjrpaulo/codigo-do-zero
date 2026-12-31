@@ -1,7 +1,7 @@
 // Acesso ao localStorage. Regras deste arquivo:
 //  - toda chave do site começa com "cdz:" (em rcjrpaulo.github.io outros sites dividem a mesma origem);
 //  - nada lido daqui é confiável: tudo passa por validação antes de ser usado;
-//  - apagar remove SÓ as chaves com o prefixo, nunca localStorage.clear().
+//  - apagar remove SÓ as chaves com o prefixo; a limpeza geral do armazenamento nunca é usada.
 import { validarProgresso, progressoVazio, validarRascunhos, limparNome, ehIdDeExercicio, LIMITES } from './nucleo/progresso.js';
 
 export const PREFIXO = 'cdz:';
