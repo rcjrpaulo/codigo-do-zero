@@ -1,6 +1,7 @@
 // Moldura de todas as páginas: <head>, topo, migalhas e rodapé.
 import { esc, jsonParaHtml } from '../../../src/js/nucleo/escape.js';
 import { montarCsp } from '../csp.mjs';
+import { modulosDe } from '../modulos-js.mjs';
 
 const MENU = [
   ['/python/', 'Curso'],
@@ -10,6 +11,9 @@ const MENU = [
   ['/interpretador-python-online/', 'Interpretador'],
   ['/progresso/', 'Meu progresso'],
 ];
+
+// O editor é importado em cadeia; sem este aviso o navegador só descobre cada arquivo depois de baixar o anterior.
+const MODULOS_DO_LABORATORIO = modulosDe('laboratorio.js');
 
 export function criarMoldura(site, { url, abs, ativo }, anuncio) {
   const { config, versao } = site;
@@ -47,6 +51,11 @@ export function criarMoldura(site, { url, abs, ativo }, anuncio) {
       .join(' ');
   }
 
+  const precarga = p =>
+    p.corpo.includes('data-lab=')
+      ? MODULOS_DO_LABORATORIO.map(m => `\n<link rel="modulepreload" href="${esc(ativo(`js/${m}`))}">`).join('')
+      : '';
+
   function cabeca(p) {
     const titulo = p.tituloCompleto || `${p.titulo} | ${config.nome}`;
     const canonica = abs(p.caminho);
@@ -80,7 +89,7 @@ ${p.noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" 
 <link rel="apple-touch-icon" href="${esc(url('/icone-180.png'))}">
 <link rel="manifest" href="${esc(url('/manifest.webmanifest'))}">
 <link rel="stylesheet" href="${esc(ativo('css/site.css'))}">
-<script type="module" src="${esc(ativo('js/site.js'))}"></script>
+<script type="module" src="${esc(ativo('js/site.js'))}"></script>${precarga(p)}
 ${jsonld.map(j => `<script type="application/ld+json">${jsonParaHtml(j)}</script>`).join('\n')}`;
   }
 

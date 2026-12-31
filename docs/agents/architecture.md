@@ -54,7 +54,8 @@ fora dele.
 - **Pyodide no Worker, sem `SharedArrayBuffer`**: ele exige cabeçalhos que o GitHub Pages não envia. O custo é recarregar o
   Python depois de um laço infinito.
 - **Sem empacotador**: os módulos vão para `dist/assets/v-<resumo>/` como estão. O e2e limita a menos de 25 as
-  requisições na abertura de uma aula, então dividir um arquivo de `src/js` em muitos tem preço.
+  requisições na abertura de uma aula, então dividir um arquivo de `src/js` em muitos tem preço. As páginas com editor
+  avisam o navegador de todos os módulos dele (`modulepreload`, lista montada por `scripts/lib/modulos-js.mjs`).
 - **Markdown próprio e pequeno**: escapa tudo e recusa o que não conhece. Conteúdo com erro não chega ao site.
 - **Cobertura com c8**: a cobertura nativa do `node:test` ainda é marcada como experimental no Node 22.
 - **CSP por `<meta>`**: é menos do que um cabeçalho HTTP, mas é o que o GitHub Pages permite.
