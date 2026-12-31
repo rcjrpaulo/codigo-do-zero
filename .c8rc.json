@@ -1,12 +1,12 @@
 {
   "//": [
-    "Fora da medição: e2e.mjs (é o próprio teste no Chrome), servir.mjs (servidor local de desenvolvimento) e foto.mjs (captura de tela no Chrome).",
+    "Fora da medição: e2e.mjs e e2e/ (são o próprio teste no Chrome), servir.mjs (servidor local de desenvolvimento) e foto.mjs (captura de tela no Chrome).",
     "src/py/harness.py é Python: test/harness.test.mjs mede as linhas dele dentro do Pyodide e exige 99%."
   ],
   "all": true,
   "src": ["src/js", "scripts"],
   "include": ["src/js/**/*.js", "scripts/**/*.mjs"],
-  "exclude": ["scripts/e2e.mjs", "scripts/servir.mjs", "scripts/foto.mjs"],
+  "exclude": ["scripts/e2e.mjs", "scripts/e2e/**", "scripts/servir.mjs", "scripts/foto.mjs"],
   "reporter": ["text", "json"],
   "reports-dir": "coverage",
   "check-coverage": true,

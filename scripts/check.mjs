@@ -57,6 +57,11 @@ function conferirCanonica(pagina, h) {
   if (canonica !== esperada) erro(pagina, `canonical "${canonica}" diferente de "${esperada}"`);
 }
 
+function conferirReferrer(pagina, h) {
+  if (!h.includes('<meta name="referrer" content="strict-origin-when-cross-origin">'))
+    erro(pagina, 'falta meta referrer');
+}
+
 function conferirMetadados(pagina, h) {
   if (!/^<!doctype html>\s*<html lang="pt-BR"/i.test(h)) erro(pagina, 'falta <!doctype html><html lang="pt-BR">');
   const titulo = /<title>([^<]+)<\/title>/.exec(h)?.[1];
@@ -72,9 +77,9 @@ function conferirMetadados(pagina, h) {
   for (const meta of ['og:title', 'og:description', 'og:image', 'og:url', 'twitter:card']) {
     if (!new RegExp(`<meta (?:property|name)="${meta}" content="[^"]+">`).test(h)) erro(pagina, `falta ${meta}`);
   }
-  if (!/<meta name="viewport"/.test(h)) erro(pagina, 'falta viewport');
+  if (!h.includes('<meta name="viewport"')) erro(pagina, 'falta viewport');
+  conferirReferrer(pagina, h);
   if ((h.match(/<h1[\s>]/g) || []).length !== 1) erro(pagina, 'precisa ter exatamente um <h1>');
-  if (!/<meta name="referrer" content="strict-origin-when-cross-origin">/.test(h)) erro(pagina, 'falta meta referrer');
 }
 
 function conferirCsp(pagina, h) {
