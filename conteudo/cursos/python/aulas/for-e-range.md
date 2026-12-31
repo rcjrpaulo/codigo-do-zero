@@ -105,14 +105,14 @@ As três formas, lado a lado:
 
 ## Usando o número dentro do bloco
 
-A variável do laço pode entrar em contas, frases e condições, como qualquer variável. Este programa mostra quanto custa levar de 1 a 5 pães:
+A variável do laço pode entrar em contas, frases e condições, como qualquer variável. Este programa monta a tabela de preços de uma padaria, de 1 a 5 pães:
 
 ```python
 preco = 0.75
 
 for quantidade in range(1, 6):
     total = quantidade * preco
-    print(f"{quantidade} pães: R$ {total:.2f}")
+    print(f"Quantidade {quantidade}: R$ {total:.2f}")
 ```
 
 E um `if` dentro do `for` decide o que fazer em cada volta. O bloco do `if` ganha um nível a mais de recuo:
