@@ -53,40 +53,43 @@ function completarTestes(tarefa, motivo) {
 function estourouTempo() {
   const tarefa = atual;
   matar();
-  concluir(tarefa.tipo === 'rodar' ? { tempoEsgotado: true } : completarTestes(tarefa, { tempoEsgotado: true }));
+  encerrar(tarefa, { tempoEsgotado: true });
 }
 
-function aoReceber(ev) {
-  const msg = ev.data;
-  if (!msg || typeof msg !== 'object') return;
-  if (msg.tipo === 'carregando') {
-    avisar('carregando');
-    return;
-  }
-  if (msg.tipo === 'pronto') {
-    carregado = true;
-    avisar('rodando');
-    return;
-  }
-  const tarefa = atual;
-  if (!tarefa || msg.id !== tarefa.id) return;
-  if (msg.tipo === 'inicio') {
+/** Termina a tarefa sem resultado: um programa recebe o motivo; uma correção marca os testes que faltaram. */
+const encerrar = (tarefa, motivo) => concluir(tarefa.tipo === 'rodar' ? motivo : completarTestes(tarefa, motivo));
+
+/** Mensagens do worker sobre a tarefa em andamento. */
+const RECEBER = {
+  inicio(tarefa) {
     clearTimeout(tarefa.timer);
     tarefa.timer = setTimeout(estourouTempo, tarefa.tempoMs);
-  } else if (msg.tipo === 'eventos') {
-    if (tarefa.aoEvento && Array.isArray(msg.eventos))
-      for (const e of msg.eventos) tarefa.aoEvento(String(e[0]), String(e[1]));
-  } else if (msg.tipo === 'teste') {
+  },
+  eventos(tarefa, msg) {
+    if (!tarefa.aoEvento || !Array.isArray(msg.eventos)) return;
+    for (const [tipo, texto] of msg.eventos) tarefa.aoEvento(String(tipo), String(texto));
+  },
+  teste(tarefa, msg) {
     clearTimeout(tarefa.timer);
     tarefa.resultados[msg.indice] = msg.resultado;
     if (tarefa.aoTeste) tarefa.aoTeste(msg.indice, msg.resultado);
-  } else if (msg.tipo === 'fim') {
+  },
+  fim(tarefa, msg) {
     concluir(tarefa.tipo === 'rodar' ? msg.resultado : tarefa.resultados);
-  } else if (msg.tipo === 'falha') {
+  },
+  falha(tarefa, msg) {
     matar();
-    const falha = { falha: true, mensagem: String(msg.mensagem || '') };
-    concluir(tarefa.tipo === 'rodar' ? falha : completarTestes(tarefa, falha));
-  }
+    encerrar(tarefa, { falha: true, mensagem: String(msg.mensagem || '') });
+  },
+};
+
+function aoReceber({ data: msg }) {
+  if (!msg || typeof msg !== 'object') return;
+  if (msg.tipo === 'carregando') avisar('carregando');
+  else if (msg.tipo === 'pronto') {
+    carregado = true;
+    avisar('rodando');
+  } else if (atual && msg.id === atual.id && Object.hasOwn(RECEBER, msg.tipo)) RECEBER[msg.tipo](atual, msg);
 }
 
 function enviar(tarefa, mensagem) {
@@ -97,20 +100,14 @@ function enviar(tarefa, mensagem) {
       try {
         worker = new Worker(new URL('./py-worker.js', import.meta.url), { type: 'module' });
       } catch {
-        const falha = { falha: true, mensagem: 'Este navegador não conseguiu iniciar o Python.' };
-        concluir(tarefa.tipo === 'rodar' ? falha : completarTestes(atual, falha));
+        encerrar(atual, { falha: true, mensagem: 'Este navegador não conseguiu iniciar o Python.' });
         return;
       }
       worker.onmessage = aoReceber;
       worker.onerror = () => {
         const t = atual;
         matar();
-        if (t)
-          concluir(
-            t.tipo === 'rodar'
-              ? { falha: true, mensagem: 'O Python não pôde ser carregado.' }
-              : completarTestes(t, { falha: true, mensagem: 'O Python não pôde ser carregado.' })
-          );
+        if (t) encerrar(t, { falha: true, mensagem: 'O Python não pôde ser carregado.' });
       };
     }
     avisar(carregado ? 'rodando' : 'carregando');

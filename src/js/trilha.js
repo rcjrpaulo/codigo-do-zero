@@ -6,6 +6,13 @@ import { carregarMapa } from './mapa.js';
 const BASE = document.documentElement.dataset.base || '';
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
+/** Escreve no elemento, se ele existir na página, e o devolve. */
+function escreverEm(raiz, seletor, texto) {
+  const no = raiz.querySelector(seletor);
+  if (no) no.textContent = texto;
+  return no;
+}
+
 function tituloDaAula(mapa, slug) {
   return mapa.modulos.flatMap(mod => mod.aulas).find(a => a.slug === slug).titulo;
 }
@@ -17,57 +24,52 @@ function fraseDaSequencia(seq) {
   return '';
 }
 
+function pintarAulaNoMapa(li, aula) {
+  li.classList.toggle('concluida', aula.concluida);
+  li.classList.toggle('iniciada', !aula.concluida && aula.feitos > 0);
+  const parcial = aula.feitos > 0 ? `${aula.feitos} de ${aula.total}` : '';
+  escreverEm(li, '[data-estado]', aula.concluida ? 'concluída' : parcial);
+}
+
+const fraseDoMapa = (r, seq) =>
+  `${plural(r.aulasConcluidas, 'aula concluída', 'aulas concluídas')} de ${r.aulasPublicadas} e ${plural(r.exerciciosFeitos, 'exercício resolvido', 'exercícios resolvidos')} de ${r.exerciciosTotal}.${fraseDaSequencia(seq)}`;
+
+/** O botão principal vira "Continuar" ou "Gerar meu certificado". Sem progresso, fica como veio do build. */
+function apontarContinuar(link, resumo) {
+  if (resumo.completo) {
+    link.textContent = 'Gerar meu certificado';
+    link.href = `${BASE}/certificado/`;
+  } else if (resumo.exerciciosFeitos > 0 && resumo.continuar) {
+    link.textContent = 'Continuar de onde parei';
+    link.href = `${BASE}/python/${resumo.continuar}/`;
+  }
+}
+
 function pintarMapa(mapa, resumo, seq) {
   const raiz = document.querySelector('[data-pagina-mapa]');
   if (!raiz) return;
-  for (const mod of resumo.modulos) {
-    for (const aula of mod.aulas) {
-      const li = raiz.querySelector(`[data-aula="${CSS.escape(aula.slug)}"]`);
-      if (!li) continue;
-      const estado = li.querySelector('[data-estado]');
-      li.classList.toggle('concluida', aula.concluida);
-      li.classList.toggle('iniciada', !aula.concluida && aula.feitos > 0);
-      if (estado)
-        estado.textContent = aula.concluida ? 'concluída' : aula.feitos > 0 ? `${aula.feitos} de ${aula.total}` : '';
-    }
+  for (const aula of resumo.modulos.flatMap(mod => mod.aulas)) {
+    const li = raiz.querySelector(`[data-aula="${CSS.escape(aula.slug)}"]`);
+    if (li) pintarAulaNoMapa(li, aula);
   }
-  const barra = raiz.querySelector('[data-mapa="barra"]');
-  const pct = raiz.querySelector('[data-mapa="percentual"]');
-  const frase = raiz.querySelector('[data-mapa="frase"]');
+  const comecou = resumo.exerciciosFeitos > 0;
+  const barra = escreverEm(raiz, '[data-mapa="barra"]', `${resumo.percentual}%`);
+  if (barra) barra.value = resumo.percentual;
+  escreverEm(raiz, '[data-mapa="percentual"]', comecou ? `${resumo.percentual}%` : '');
+  escreverEm(
+    raiz,
+    '[data-mapa="frase"]',
+    comecou ? fraseDoMapa(resumo, seq) : 'Seu progresso fica guardado neste aparelho, sem cadastro.'
+  );
   const continuar = raiz.querySelector('[data-mapa="continuar"]');
-  if (barra) {
-    barra.value = resumo.percentual;
-    barra.textContent = `${resumo.percentual}%`;
-  }
-  if (pct) pct.textContent = resumo.exerciciosFeitos > 0 ? `${resumo.percentual}%` : '';
-  if (frase) {
-    frase.textContent =
-      resumo.exerciciosFeitos > 0
-        ? `${plural(resumo.aulasConcluidas, 'aula concluída', 'aulas concluídas')} de ${resumo.aulasPublicadas} e ${plural(resumo.exerciciosFeitos, 'exercício resolvido', 'exercícios resolvidos')} de ${resumo.exerciciosTotal}.${fraseDaSequencia(seq)}`
-        : 'Seu progresso fica guardado neste aparelho, sem cadastro.';
-  }
-  if (continuar) {
-    if (resumo.completo) {
-      continuar.textContent = 'Gerar meu certificado';
-      continuar.href = `${BASE}/certificado/`;
-    } else if (resumo.exerciciosFeitos > 0 && resumo.continuar) {
-      continuar.textContent = 'Continuar de onde parei';
-      continuar.href = `${BASE}/python/${resumo.continuar}/`;
-    }
-  }
+  if (continuar) apontarContinuar(continuar, resumo);
 }
 
 function pintarInicio(mapa, resumo, seq) {
   const link = document.querySelector('[data-continuar-href]');
   if (!link || resumo.exerciciosFeitos === 0) return;
   const aviso = document.querySelector('[data-continuar-aviso]');
-  if (resumo.completo) {
-    link.textContent = 'Gerar meu certificado';
-    link.href = `${BASE}/certificado/`;
-  } else if (resumo.continuar) {
-    link.textContent = 'Continuar de onde parei';
-    link.href = `${BASE}/python/${resumo.continuar}/`;
-  }
+  apontarContinuar(link, resumo);
   if (aviso) {
     aviso.hidden = false;
     aviso.textContent = `${resumo.completo ? 'Você concluiu todas as aulas publicadas.' : `Próxima aula: ${tituloDaAula(mapa, resumo.continuar)}.`} ${resumo.percentual}% do curso feito.${fraseDaSequencia(seq)}`;

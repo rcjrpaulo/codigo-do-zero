@@ -137,118 +137,130 @@ function blobDePng(dataUrl) {
   return new Blob([bytes], { type: 'image/png' });
 }
 
+/** Data do último exercício resolvido entre os das aulas publicadas (hoje, se nenhuma for válida). */
+function dataDeConclusao(progresso, mapa) {
+  const ids = new Set(mapa.modulos.flatMap(m => m.aulas.filter(a => a.publicada).flatMap(a => a.exercicios)));
+  const datas = Object.entries(progresso.exercicios)
+    .filter(([id, e]) => ids.has(id) && dataValida(e.em))
+    .map(([, e]) => e.em)
+    .sort();
+  return datas.at(-1) || dataLocal();
+}
+
+/** Mostra quanto falta ou libera o formulário. Devolve os dados do certificado, ou null se ainda falta algo. */
+function conferirConclusao(tela, mapa) {
+  const progresso = lerProgresso();
+  const r = resumoDoCurso(progresso, mapa);
+  tela.barra.value = r.percentual;
+  tela.barra.textContent = `${r.percentual}%`;
+  tela.form.hidden = !r.completo;
+  if (!r.completo) {
+    tela.resultado.hidden = true;
+    tela.estado.textContent = `Você concluiu ${r.aulasConcluidas} de ${r.aulasPublicadas} aulas (${r.exerciciosFeitos} de ${r.exerciciosTotal} exercícios).`;
+    tela.falta.textContent =
+      'O certificado é liberado quando todos os exercícios de todas as aulas publicadas estiverem resolvidos neste aparelho. Se você estudou em outro aparelho, importe o progresso em "Meu progresso".';
+    return null;
+  }
+  tela.estado.textContent =
+    'Parabéns! Você concluiu todas as aulas publicadas. Digite seu nome para gerar o certificado.';
+  tela.falta.textContent = '';
+  return {
+    aulas: r.aulasConcluidas,
+    exercicios: r.exerciciosFeitos,
+    horas: horasEstimadas(r.minutosConcluidos),
+    data: dataPorExtenso(dataDeConclusao(progresso, mapa)),
+    curso: mapa.curso,
+  };
+}
+
+/** Desenha o certificado e mostra na página. Devolve a imagem, ou null se o nome não serve. */
+function gerar(tela, dadosCurso, { marca, urlCurso }) {
+  const nome = limparNome(tela.campo.value);
+  if (nome.length < 2) {
+    tela.status.textContent = '';
+    tela.campo.focus();
+    tela.estado.textContent = 'Digite o nome que deve aparecer no certificado.';
+    return null;
+  }
+  tela.campo.value = nome;
+  gravarNome(nome);
+  const canvas = document.createElement('canvas');
+  desenhar(canvas, { ...dadosCurso, nome, marca, endereco: urlCurso.replace(/^https?:\/\//, '') });
+  const dataUrl = canvas.toDataURL('image/png');
+  tela.imagem.src = dataUrl;
+  tela.imagem.alt = `Certificado de conclusão do curso ${dadosCurso.curso} em nome de ${nome}, com carga horária estimada de ${dadosCurso.horas} horas. Curso livre, sem vínculo com o MEC.`;
+  tela.resultado.hidden = false;
+  tela.status.textContent = 'Certificado gerado.';
+  tela.resultado.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  return blobDePng(dataUrl);
+}
+
+function baixar(blob) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'certificado-python-do-zero.png';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+}
+
+/** Só o link do curso é compartilhado: nenhum dado pessoal vai na URL. */
+async function compartilhar(status, curso, { marca, urlCurso }) {
+  const texto = `Concluí o curso gratuito ${curso}, do ${marca}.`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: marca, text: texto, url: urlCurso });
+      status.textContent = '';
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(`${texto} ${urlCurso}`);
+    status.textContent = 'Texto e link do curso copiados. Cole onde quiser compartilhar.';
+  } catch {
+    status.textContent = `Copie o link do curso: ${urlCurso}`;
+  }
+}
+
 export async function iniciar() {
   const raiz = document.querySelector('[data-pagina-certificado]');
   if (!raiz) return;
-  const q = nome => raiz.querySelector(`[data-cert="${nome}"]`);
-  const estado = q('estado');
-  const falta = q('falta');
-  const barra = q('barra');
-  const form = q('form');
-  const resultado = q('resultado');
-  const imagem = q('imagem');
-  const status = q('status');
-  const campo = raiz.querySelector('#cert-nome');
-  const urlCurso =
-    raiz.dataset.urlCurso || `${window.location.origin}${document.documentElement.dataset.base || ''}/python/`;
-  const marca = raiz.dataset.marca || 'Código do Zero';
-  const canvas = document.createElement('canvas');
-  let blobAtual = null;
+  const tela = { campo: raiz.querySelector('#cert-nome') };
+  for (const no of raiz.querySelectorAll('[data-cert]')) tela[no.dataset.cert] = no;
+  const { base = '' } = document.documentElement.dataset;
+  const site = {
+    urlCurso: raiz.dataset.urlCurso || `${window.location.origin}${base}/python/`,
+    marca: raiz.dataset.marca || 'Código do Zero',
+  };
 
   const mapa = await carregarMapa();
   if (!mapa) {
-    estado.textContent = 'Não foi possível carregar os dados do curso. Recarregue a página.';
+    tela.estado.textContent = 'Não foi possível carregar os dados do curso. Recarregue a página.';
     return;
   }
 
-  function conferir() {
-    const progresso = lerProgresso();
-    const r = resumoDoCurso(progresso, mapa);
-    barra.value = r.percentual;
-    barra.textContent = `${r.percentual}%`;
-    if (!r.completo) {
-      form.hidden = true;
-      resultado.hidden = true;
-      estado.textContent = `Você concluiu ${r.aulasConcluidas} de ${r.aulasPublicadas} aulas (${r.exerciciosFeitos} de ${r.exerciciosTotal} exercícios).`;
-      falta.textContent =
-        'O certificado é liberado quando todos os exercícios de todas as aulas publicadas estiverem resolvidos neste aparelho. Se você estudou em outro aparelho, importe o progresso em "Meu progresso".';
-      return null;
-    }
-    estado.textContent = 'Parabéns! Você concluiu todas as aulas publicadas. Digite seu nome para gerar o certificado.';
-    falta.textContent = '';
-    form.hidden = false;
-    const ids = new Set(mapa.modulos.flatMap(m => m.aulas.filter(a => a.publicada).flatMap(a => a.exercicios)));
-    const datas = Object.entries(progresso.exercicios)
-      .filter(([id, e]) => ids.has(id) && dataValida(e.em))
-      .map(([, e]) => e.em)
-      .sort();
-    return {
-      aulas: r.aulasConcluidas,
-      exercicios: r.exerciciosFeitos,
-      horas: horasEstimadas(r.minutosConcluidos),
-      data: dataPorExtenso(datas[datas.length - 1] || dataLocal()),
-      curso: mapa.curso,
-    };
-  }
-
-  let dadosCurso = conferir();
+  let blobAtual = null;
+  let dadosCurso = conferirConclusao(tela, mapa);
   document.addEventListener('cdz:progresso', () => {
-    dadosCurso = conferir();
+    dadosCurso = conferirConclusao(tela, mapa);
   });
-  campo.value = lerNome();
+  tela.campo.value = lerNome();
 
-  form.addEventListener('submit', ev => {
+  tela.form.addEventListener('submit', ev => {
     ev.preventDefault();
-    dadosCurso = conferir();
-    if (!dadosCurso) return;
-    const nome = limparNome(campo.value);
-    if (nome.length < 2) {
-      status.textContent = '';
-      campo.focus();
-      estado.textContent = 'Digite o nome que deve aparecer no certificado.';
-      return;
-    }
-    campo.value = nome;
-    gravarNome(nome);
-    desenhar(canvas, { ...dadosCurso, nome, marca, endereco: urlCurso.replace(/^https?:\/\//, '') });
-    const dataUrl = canvas.toDataURL('image/png');
-    imagem.src = dataUrl;
-    blobAtual = blobDePng(dataUrl);
-    imagem.alt = `Certificado de conclusão do curso ${dadosCurso.curso} em nome de ${nome}, com carga horária estimada de ${dadosCurso.horas} horas. Curso livre, sem vínculo com o MEC.`;
-    resultado.hidden = false;
-    status.textContent = 'Certificado gerado.';
-    resultado.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    dadosCurso = conferirConclusao(tela, mapa);
+    if (dadosCurso) blobAtual = gerar(tela, dadosCurso, site) || blobAtual;
   });
-
-  q('baixar').addEventListener('click', () => {
+  tela.baixar.addEventListener('click', () => {
     if (!blobAtual) return;
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blobAtual);
-    link.download = 'certificado-python-do-zero.png';
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
-    status.textContent = 'Imagem baixada.';
+    baixar(blobAtual);
+    tela.status.textContent = 'Imagem baixada.';
   });
-  q('imprimir').addEventListener('click', () => window.print());
-  q('compartilhar').addEventListener('click', async () => {
-    const texto = `Concluí o curso gratuito ${dadosCurso ? dadosCurso.curso : 'Python do Zero'}, do ${marca}.`;
-    // Só o link do curso é compartilhado: nenhum dado pessoal vai na URL.
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: marca, text: texto, url: urlCurso });
-        status.textContent = '';
-        return;
-      } catch (e) {
-        if (e && e.name === 'AbortError') return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(`${texto} ${urlCurso}`);
-      status.textContent = 'Texto e link do curso copiados. Cole onde quiser compartilhar.';
-    } catch {
-      status.textContent = `Copie o link do curso: ${urlCurso}`;
-    }
-  });
+  tela.imprimir.addEventListener('click', () => window.print());
+  tela.compartilhar.addEventListener('click', () =>
+    compartilhar(tela.status, dadosCurso ? dadosCurso.curso : 'Python do Zero', site)
+  );
 }
