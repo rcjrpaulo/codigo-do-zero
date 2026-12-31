@@ -78,6 +78,13 @@ def _preparar_pasta(arquivos):
             arq.write(str(conteudo))
 
 
+def _mensagem_de(exc):
+    try:
+        return str(exc)
+    except Exception:  # __str__ do aluno com defeito (não devolve texto, por exemplo)
+        return ""
+
+
 def _descrever(exc, fase):
     tipo = type(exc).__name__
     linha = None
@@ -87,9 +94,9 @@ def _descrever(exc, fase):
     if isinstance(exc, SyntaxError):
         if exc.filename == ARQUIVO:
             linha = exc.lineno
-        mensagem = exc.msg or str(exc)
+        mensagem = str(exc.msg or _mensagem_de(exc))
     else:
-        mensagem = str(exc)
+        mensagem = _mensagem_de(exc)
     atual = tb
     while atual is not None:
         if atual.tb_frame.f_code.co_filename == ARQUIVO:
@@ -102,7 +109,8 @@ def _descrever(exc, fase):
         if quadros:
             partes.append("Traceback (most recent call last):\n")
             partes.extend(traceback.StackSummary.from_list(quadros).format())
-        partes.extend(traceback.format_exception_only(type(exc), exc))
+        # Com o traceback junto, o Python também sugere nomes parecidos ("Did you mean: 'nome'?").
+        partes.extend(traceback.TracebackException(type(exc), exc, tb, compact=True).format_exception_only())
         texto = "".join(partes)
     except Exception:  # nunca deixar o relatório de erro falhar
         texto = tipo + ": " + mensagem

@@ -79,3 +79,39 @@ test('conferirMeta: chave desconhecida, obrigatória ausente, tipos e limites', 
   assert.throws(() => conferirMeta({ titulo: 'Oi', nivel: 'impossivel' }, esquema, 'x.md'), ErroDeConteudo);
   assert.throws(() => conferirMeta({ titulo: 'Oi', em: '2026-02-31' }, esquema, 'x.md'), ErroDeConteudo);
 });
+
+test('markdown: listas com continuação, sublista, listas coladas, linha horizontal, citação e tabela irregular', () => {
+  const html = markdown([
+    '1. um', '   continua', '2. dois', '  - filho', '    segue o filho', '- outra lista', '',
+    '---', '', '> citação simples', '> segunda linha', '',
+    '| a | b |', '|---|---|', '| só uma |', '| x \\| y | z |', '',
+    'parágrafo', '- lista colada', 'fim da lista',
+  ].join('\n'), ctx);
+  assert.match(html, /<ol>\n<li>um continua<\/li>\n<li>dois<ul>\n<li>filho segue o filho<\/li>\n<\/ul>\n<\/li>\n<\/ol>\n<ul>\n<li>outra lista<\/li>/);
+  assert.match(html, /<hr>\n<blockquote><p>citação simples segunda linha<\/p>\n<\/blockquote>/);
+  assert.match(html, /<td>só uma<\/td><td><\/td>/);
+  assert.match(html, /<td>x \| y<\/td>/);
+  assert.match(html, /<p>parágrafo<\/p>\n<ul>\n<li>lista colada<\/li>\n<\/ul>\n<p>fim da lista<\/p>/);
+});
+
+test('markdown: âncora e e-mail não abrem aba nova; rótulo de link aceita formatação; código sem gerador é escapado', () => {
+  assert.equal(inline('[a](#topo) [b](mailto:a@b.com)', ctx), '<a href="#topo">a</a> <a href="mailto:a@b.com">b</a>');
+  assert.equal(inline('**veja [y](/z/)**'), '<strong>veja <a href="/z/">y</a></strong>');
+  assert.equal(inline('[*a* `b`](/z/)'), '<a href="/z/"><em>a</em> <code>b</code></a>');
+  assert.equal(markdown('```\n<b>\n```'), '<pre class="codigo"><code>&lt;b&gt;</code></pre>\n');
+  assert.throws(() => markdown('a\n```python\nx'), /aberto na linha 2 e nunca fechado/);
+});
+
+test('front matter: fechamento, comentário, listas vazias, tipos trocados, data e tamanho mínimo', () => {
+  assert.throws(() => separarFrontMatter('---\ntitulo: a', 'x.md'), /fechamento/);
+  assert.throws(() => separarFrontMatter('---\nitens:\n  - ""\n---', 'x.md'), /item de lista vazio/);
+  assert.deepEqual(separarFrontMatter('---\n# comentário\n\ntitulo: a\n---', 'x.md').meta, { titulo: 'a' });
+  const esquema = { itens: { tipo: 'lista', min: 2 }, livre: { tipo: 'lista' }, texto: { tipo: 'texto', min: 5 }, em: { tipo: 'data' } };
+  const recusa = (meta, motivo) => assert.throws(() => conferirMeta(meta, esquema, 'x.md'), motivo);
+  recusa({ itens: 'a' }, /precisa ser uma lista/);
+  recusa({ itens: ['a'] }, /pelo menos 2/);
+  recusa({ texto: ['a'] }, /valor simples/);
+  recusa({ texto: 'abc' }, /mínimo é 5/);
+  recusa({ em: 'ontem' }, /data válida/);
+  assert.deepEqual(conferirMeta({ livre: [] }, esquema, 'x.md'), { livre: [] });
+});

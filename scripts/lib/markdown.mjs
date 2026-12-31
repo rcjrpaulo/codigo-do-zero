@@ -13,7 +13,7 @@ export function slugificar(texto) {
 const RE_INLINE = /`([^`\n]+)`|\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*([^\n]+?)\*\*|\*(?!\s)([^*\n]+?)(?<!\s)\*|<kbd>([^<>\n]{1,24})<\/kbd>/g;
 
 /**
- * @param ctx { base: string (basePath), aoLink?: (url) => void }
+ * @param ctx { base: string (basePath) }
  */
 export function inline(texto, ctx = {}) {
   const base = ctx.base || '';
@@ -29,9 +29,7 @@ export function inline(texto, ctx = {}) {
     } else if (m[2] !== undefined) {
       const url = urlSegura(m[3]);
       if (!url) throw new Error(`link não permitido no conteúdo: ${m[3]}`);
-      const rotulo = inline(m[2], { ...ctx, semLinks: true });
-      if (ctx.semLinks) { html += rotulo; continue; }
-      if (ctx.aoLink) ctx.aoLink(url);
+      const rotulo = inline(m[2], ctx);
       if (url.startsWith('/')) html += `<a href="${esc(base + url)}">${rotulo}</a>`;
       else if (url.startsWith('#') || url.startsWith('mailto:')) html += `<a href="${esc(url)}">${rotulo}</a>`;
       else html += `<a href="${esc(url)}" rel="noopener noreferrer" target="_blank">${rotulo}<span class="so-leitor"> (abre em nova aba)</span></a>`;
@@ -105,8 +103,7 @@ function renderLinhas(linhas, ctx) {
     const titulo = /^(#{2,4})\s+(.+?)\s*$/.exec(l);
     if (titulo) {
       const nivel = titulo[1].length;
-      const id = (ctx.prefixoId || '') + slugificar(titulo[2]);
-      if (ctx.aoTitulo) ctx.aoTitulo({ nivel, texto: textoPuro(titulo[2]), id });
+      const id = slugificar(titulo[2]);
       html += `<h${nivel} id="${esc(id)}">${inline(titulo[2], ctx)}</h${nivel}>\n`;
       i += 1;
       continue;
@@ -118,7 +115,7 @@ function renderLinhas(linhas, ctx) {
     if (l.startsWith('>')) {
       const corpo = [];
       while (i < linhas.length && linhas[i].startsWith('>')) { corpo.push(linhas[i].replace(/^>\s?/, '')); i += 1; }
-      const marca = /^\[!(dica|nota|atencao)\]\s*(.*)$/.exec(corpo[0] || '');
+      const marca = /^\[!(dica|nota|atencao)\]\s*(.*)$/.exec(corpo[0]);
       if (marca) {
         corpo[0] = marca[2];
         html += `<aside class="aviso aviso-${marca[1]}"><p class="aviso-rotulo">${ROTULOS[marca[1]]}</p>${renderLinhas(corpo, ctx)}</aside>\n`;
@@ -157,7 +154,7 @@ function renderLinhas(linhas, ctx) {
           i += 1;
         } else if (!vazia(linhas[i]) && /^\s{2,}\S/.test(linhas[i]) && itens.length) {
           const alvo = itens[itens.length - 1];
-          if (alvo.filhos.length) alvo.filhos.push(linhas[i].trim()); else alvo.texto.push(linhas[i].trim());
+          if (alvo.filhos.length) alvo.filhos.push(`  ${linhas[i].trim()}`); else alvo.texto.push(linhas[i].trim());
           i += 1;
         } else {
           break;
@@ -180,19 +177,9 @@ function renderLinhas(linhas, ctx) {
 
 /**
  * Converte Markdown em HTML.
- * @param ctx { base, prefixoId?, aoTitulo?, aoLink?, codigo?: (info, texto, linha) => string }
+ * @param ctx { base, codigo?: (info, texto, linha) => string }
  */
-export function markdown(texto, ctx = {}) {
-  let html = '';
-  for (const bloco of separarCercas(texto)) {
-    if (bloco.tipo === 'codigo') {
-      html += ctx.codigo ? ctx.codigo(bloco.info, bloco.texto, bloco.linha) : `<pre class="codigo"><code>${esc(bloco.texto)}</code></pre>\n`;
-    } else {
-      html += renderLinhas(bloco.linhas, ctx);
-    }
-  }
-  return html;
-}
+export const markdown = (texto, ctx = {}) => markdownDeBlocos(separarCercas(texto), ctx);
 
 /** Igual a markdown(), mas para blocos já separados por separarCercas(). */
 export function markdownDeBlocos(blocos, ctx = {}) {

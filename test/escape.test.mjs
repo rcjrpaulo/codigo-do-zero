@@ -47,3 +47,13 @@ test('tokenizador reconstrói o código original sem perder caracteres', () => {
   const codigo = 'def soma(a, b):\n    """doc"""\n    return a + b  # comentário\nprint(f"{soma(1, 2.5)}")\n';
   assert.equal(tokenizarPython(codigo).map((t) => t.v).join(''), codigo);
 });
+
+test('tokenizador: comentário no fim, aspas escapadas ou sem fechar, texto vazio', () => {
+  const tipos = (c) => tokenizarPython(c).map((p) => [p.t, p.v]);
+  assert.deepEqual(tipos('# fim'), [['com', '# fim']]);
+  assert.deepEqual(tipos('"a\\"b"'), [['str', '"a\\"b"']]);
+  assert.deepEqual(tipos('"aberta\nx'), [['str', '"aberta'], ['txt', '\nx']]);
+  assert.deepEqual(tipos("'''sem fim\n\\"), [['str', "'''sem fim\n\\"]]);
+  assert.deepEqual(tipos(''), []);
+  assert.deepEqual(tipos('def f'), [['kw', 'def'], ['txt', ' '], ['fn', 'f']]);
+});

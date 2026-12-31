@@ -178,6 +178,7 @@ async function cenarioPadrao(browser) {
       await page.$eval(`${EX} details.solucao summary`, (s) => s.click());
       await espera(150);
       confere(!(await page.$eval(`${EX} details.solucao`, (d) => d.open)), 'a solução abriu antes da primeira tentativa');
+      confere(/Tente pelo menos uma vez/.test(await textoDe(page, `${EX} .solucao-aviso`)), 'o aviso da solução travada sumiu da tela');
       await definirCodigo(page, EX, 'print("resposta errada de propósito")');
       await clicar(page, `${EX} .botao-verificar`);
       await page.waitForSelector(`${EX} .resumo-testes`, { timeout: 60000 });

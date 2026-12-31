@@ -111,7 +111,7 @@ function escrever(caminho, conteudo) {
 /** Registra e grava uma página. `corpo` é uma função para sabermos se ela usou Python. */
 function pagina(p) {
   site.usouPython = false;
-  const corpo = typeof p.corpo === 'function' ? p.corpo() : p.corpo;
+  const corpo = p.corpo();
   const html = m.layout({ ...p, corpo, python: p.python || site.usouPython });
   const arquivo = p.caminho.endsWith('/') ? `${p.caminho}index.html` : p.caminho;
   escrever(arquivo, html);

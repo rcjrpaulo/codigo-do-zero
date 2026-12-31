@@ -23,7 +23,6 @@ export function iniciarApagar() {
 
 async function pintar() {
   const raiz = document.querySelector('[data-pagina-progresso]');
-  if (!raiz) return;
   const progresso = lerProgresso();
   const mapa = await carregarMapa();
   if (!mapa) return;

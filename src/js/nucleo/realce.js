@@ -11,7 +11,6 @@ export function tokenizarPython(codigo) {
   const s = String(codigo);
   const partes = [];
   const empurra = (t, v) => {
-    if (!v) return;
     const ultima = partes[partes.length - 1];
     if (ultima && ultima.t === t) ultima.v += v;
     else partes.push({ t, v });

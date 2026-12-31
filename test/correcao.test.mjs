@@ -114,3 +114,23 @@ test('arquivos do botão Rodar: os do primeiro teste que traz arquivo, em cópia
   r['a.txt'] = 'mudou';
   assert.equal(testes[1].arquivos['a.txt'], 'um\n');
 });
+
+test('mensagens da correção para casos raros', () => {
+  const erro = (extra) => ok('', { erro: { tipo: 'NameError', fase: 'chamada', ...extra } });
+  const teste = { chamada: 'f()', esperado: '8' };
+  assert.match(avaliarTeste(teste, erro({})).mensagem, /não encontrou no seu código o nome pedido/);
+  assert.match(avaliarTeste(teste, erro({ tipo: 'TypeError' })).mensagem, /deu erro quando o teste usou/);
+  const semRetorno = avaliarTeste(teste, ok('', { chamada: null }));
+  assert.deepEqual([semRetorno.passou, semRetorno.esperado], [false, '8']);
+  assert.match(avaliarTeste({ arquivosEsperados: { 'a.txt': '1' } }, { saida: '', erro: null }).mensagem, /não existe/);
+  assert.equal(avaliarTeste({ saida: 'a\n\nb', modo: 'contem' }, ok('a\nb')).passou, true, 'linha vazia no esperado não conta');
+  assert.match(avaliarTeste({ saida: 'a', modo: 'contem' }, ok('b')).mensagem, /precisa conter/);
+  assert.match(avaliarTeste({ saida: 'a' }, ok('b')).mensagem, /ficou diferente/);
+});
+
+test('montarPedido leva arquivos para o Python e aguenta código e entradas ausentes', () => {
+  const p = montarPedido(undefined, { arquivos: { 'a.txt': '1' }, arquivosEsperados: { 'b.txt': '2' } });
+  assert.deepEqual(p, { codigo: '', entradas: [], arquivos: { 'a.txt': '1' }, arquivosEsperados: ['b.txt'] });
+  assert.deepEqual(linhasDeEntrada(null), []);
+  assert.equal(arquivosParaRodar(), null);
+});

@@ -3,6 +3,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { criarPython } from '../scripts/lib/python.mjs';
 import { montarPedido, avaliarTeste } from '../src/js/nucleo/correcao.js';
+import { explicarErro } from '../src/js/nucleo/erros-python.js';
 
 const py = criarPython();
 after(() => py.encerrar());
@@ -98,4 +99,83 @@ test('fluxo completo de correção: solução certa passa, solução errada repr
   const v = avaliarTeste(teste, await py.executar(montarPedido(errada, teste), { tempoMs: 20000 }));
   assert.equal(v.passou, false);
   assert.equal(v.obtido, 'Par');
+});
+
+test('erros reais do Python desta versão caem na explicação certa', async () => {
+  const casos = [
+    ['print("a"', 'Faltou fechar um ('],
+    ['x = 1)', 'Sobrou um )'],
+    ['x = (1]', 'Abriu com um símbolo e fechou com outro'],
+    ['print("oi)', 'Texto sem aspas no final'],
+    ['print "oi"', 'O print precisa de parênteses'],
+    ['if True\n    pass', 'Faltou o dois-pontos (:)'],
+    ['x = 1\nif x = 1:\n    pass', 'Para comparar, use =='],
+    ['x = [1 2]', 'Parece que faltou uma vírgula (ou aspas)'],
+    ['print(“oi”)', 'Caractere estranho no código: “'],
+    ['2nota = 1', 'Número escrito de um jeito que o Python não entende'],
+    ['1 = x', 'O lado esquerdo do = precisa ser um nome'],
+    ['f"{}"', 'Problema dentro de uma f-string'],
+    ['return 1', 'return fora do lugar'],
+    ['break', 'break fora do lugar'],
+    ['try:\n    x = 1\nx = 2', 'Todo try precisa de um except'],
+    ['x = = 1', 'O Python não entendeu essa linha'],
+    ['if True:\nx = 1', 'Faltou o recuo (indentação)'],
+    ['x = 1\n  y = 2', 'Recuo sobrando'],
+    ['if True:\n    x = 1\n  y = 2', 'Recuo desalinhado'],
+    ['if True:\n        x = 1\n\ty = 2', 'Mistura de Tab com espaços'],
+    ['nome = 1\nprint(nme)', 'O Python não conhece o nome "nme"'],
+    ['x = 1\ndef f():\n    x += 1\nf()', 'Variável usada antes de receber um valor dentro da função'],
+    ['"a" + 1', 'Não dá para juntar texto com número usando +'],
+    ['1 + "a"', 'A operação + não funciona entre esses dois tipos'],
+    ['"a" < 1', 'Não dá para comparar com < valores de tipos diferentes'],
+    ['x = 5\nx()', 'Você colocou parênteses em algo que não é função'],
+    ['for i in 5:\n    pass', 'Esse valor não pode ser percorrido'],
+    ['x = 5\nx[0]', 'Esse valor não aceita colchetes'],
+    ['[1]["a"]', 'A posição precisa ser um número inteiro'],
+    ['def f(a):\n    pass\nf()', 'Faltou passar valor para a função'],
+    ['def f(a):\n    pass\nf(1, 2)', 'Valores demais na chamada da função'],
+    ['len(5)', 'len() não funciona com esse valor'],
+    ['"a" * 1.5', 'Multiplicação entre texto e número quebrado (ou entre dois textos)'],
+    ['"-".join([1])', 'Aqui era esperado um texto'],
+    ['raise TypeError', 'Tipo de valor errado para essa operação'],
+    ['int("")', 'Esse texto não é um número inteiro'],
+    ['float("a")', 'Esse texto não é um número'],
+    ['a, b = [1]', 'Faltaram valores para preencher as variáveis'],
+    ['a, b = 1, 2, 3', 'Sobraram valores'],
+    ['[1].index(2)', 'O item procurado não existe'],
+    ['raise ValueError', 'Valor inválido para essa operação'],
+    ['[].pop()', 'Essa posição não existe'],
+    ['{}["a"]', 'Essa chave não existe no dicionário'],
+    ['1 / 0', 'Divisão por zero'],
+    ['x = [2, 1].sort()\nx.append(1)', 'Você tentou usar algo que é None (nada)'],
+    ['"a".uper()', '"uper" não existe para esse tipo de valor'],
+    ['import pandas_x', 'O módulo "pandas_x" não está disponível'],
+    ['open("nada.txt")', 'Arquivo não encontrado'],
+    ['def f():\n    f()\nf()', 'A função chamou a si mesma vezes demais'],
+    ['input()', 'O programa pediu uma entrada que não existe'],
+    ['assert 1 == 2', 'Uma verificação (assert) falhou'],
+    ['10.0 ** 1000', 'Número grande demais'],
+    ['raise MemoryError', 'Faltou memória'],
+  ];
+  const errados = [];
+  for (const [codigo, titulo] of casos) {
+    const { erro } = await rodar(codigo);
+    const obtido = erro ? explicarErro(erro) : { titulo: '(não deu erro)', dicas: [] };
+    if (obtido.titulo !== titulo) errados.push(`${JSON.stringify(codigo)} [${erro?.tipo}: ${erro?.mensagem}] -> ${obtido.titulo} (esperado: ${titulo})`);
+  }
+  assert.deepEqual(errados, []);
+});
+
+test('dicas usam a sugestão do próprio Python e reconhecem entrada vazia', async () => {
+  const dicas = async (codigo) => explicarErro((await rodar(codigo)).erro).dicas.join(' ');
+  assert.match(await dicas('nome = 1\nprint(nme)'), /quis escrever "nome"/);
+  assert.match(await dicas('"a".uper()'), /quis escrever "upper"/);
+  assert.ok(!/quis escrever/.test(await dicas('(5).xyz')), 'sem nome parecido, sem palpite');
+  assert.match(await dicas('int("")'), /O texto estava vazio/);
+  assert.match(explicarErro((await rodar('class Conta: pass\nConta() + 1')).erro).explicacao, /do tipo Conta e/);
+});
+
+test('pedido que o harness não entende rejeita a promessa sem derrubar o Python', async () => {
+  await assert.rejects(py.executar({ codigo: 'x', entradas: 5 }), /not iterable/);
+  assert.equal((await rodar('print(1)')).saida, '1\n');
 });

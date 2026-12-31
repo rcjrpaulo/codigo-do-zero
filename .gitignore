@@ -5,3 +5,4 @@ dist-*/
 *.log
 .chrome-teste/
 test/.tmp/
+coverage/

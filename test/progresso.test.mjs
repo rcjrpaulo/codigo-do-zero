@@ -178,3 +178,27 @@ test('limparNome tira quebras, sinais de tag e limita o tamanho; horasEstimadas 
   assert.equal(horasEstimadas(179), 2);
   assert.equal(horasEstimadas(NaN), 0);
 });
+
+test('limites: progresso e rascunhos gigantes são cortados, datas inválidas não entram', () => {
+  const muitos = Object.fromEntries(Array.from({ length: LIMITES.rascunhos + 5 }, (_, i) => [`a.b${i}`, 'x']));
+  assert.equal(Object.keys(validarRascunhos(muitos)).length, LIMITES.rascunhos);
+  const p = registrarExercicio(progressoVazio(), 'a.b', true, 'hoje');
+  assert.deepEqual([p.exercicios['a.b'], p.dias], [{ ok: true, t: 1, em: null }, []]);
+  assert.deepEqual(registrarQuiz(progressoVazio(), 'aula', 'hoje'), progressoVazio());
+  assert.deepEqual(registrarQuiz(registrarQuiz(progressoVazio(), 'aula', '2026-12-29'), 'aula', '2026-12-30').quizzes, { aula: '2026-12-29' }, 'a data do quiz é a da primeira vez');
+  assert.equal(calcularSequencia(null, '2026-12-30').total, 0);
+  assert.equal(calcularSequencia(['2026-12-30'], 'hoje').atual, 0);
+});
+
+test('resumoDoCurso aguenta mapa incompleto; juntarProgressos usa o quiz mais antigo e soma acertos sem data', () => {
+  const p = registrarExercicio(progressoVazio(), 'a.b', true, '2026-12-29');
+  const r = resumoDoCurso(p, { modulos: [{ id: 'vazio' }, { id: 'm', aulas: [{ slug: 'sem-exercicio' }, { slug: 'a', exercicios: ['a.b'] }] }] });
+  assert.deepEqual([r.aulasPublicadas, r.aulasConcluidas, r.minutosTotal, r.minutosConcluidos, r.proxima], [2, 1, 0, 0, 'sem-exercicio']);
+  const a = { v: 1, exercicios: { 'a.b': { ok: false, t: 3, em: null } }, quizzes: { q: '2026-12-10', so: '2026-12-01' } };
+  const b = { v: 1, exercicios: { 'a.b': { ok: true, t: 1, em: null } }, quizzes: { q: '2026-12-05' }, ultima: 'aula-b' };
+  const j = juntarProgressos(a, b);
+  assert.deepEqual(j.exercicios['a.b'], { ok: true, t: 3, em: null });
+  assert.deepEqual(j.quizzes, { q: '2026-12-05', so: '2026-12-01' });
+  assert.deepEqual(juntarProgressos(b, a).quizzes, j.quizzes);
+  assert.equal(j.ultima, 'aula-b');
+});

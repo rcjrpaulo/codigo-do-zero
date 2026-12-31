@@ -7,8 +7,7 @@ const BASE = document.documentElement.dataset.base || '';
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 function tituloDaAula(mapa, slug) {
-  for (const mod of mapa.modulos) for (const a of mod.aulas) if (a.slug === slug) return a.titulo;
-  return '';
+  return mapa.modulos.flatMap((mod) => mod.aulas).find((a) => a.slug === slug).titulo;
 }
 
 function fraseDaSequencia(seq) {

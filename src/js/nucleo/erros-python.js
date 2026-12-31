@@ -29,6 +29,7 @@ const NOMES_DE_TIPO = {
 const tipoPt = (t) => NOMES_DE_TIPO[t] || t;
 
 // Cada regra: [tipo(s), regex da mensagem, função que monta a explicação]
+// /^/ aceita qualquer mensagem, inclusive vazia (um assert sem texto, por exemplo).
 const REGRAS = [
   // ---------- SyntaxError ----------
   ['SyntaxError', /'(\(|\[|\{)' was never closed/, (m) => ({
@@ -61,6 +62,12 @@ const REGRAS = [
     explicacao: 'Linhas que começam com if, elif, else, for, while, def, class, try ou except terminam com dois-pontos.',
     dicas: ['Coloque : no fim da linha indicada.'],
   })],
+  // Antes da regra do ==: o Python acrescenta "Maybe you meant '=='" também nesta mensagem.
+  ['SyntaxError', /cannot assign to (literal|expression|function call|comparison)/, () => ({
+    titulo: 'O lado esquerdo do = precisa ser um nome',
+    explicacao: 'Para guardar um valor, o nome da variável fica à esquerda e o valor à direita: idade = 20.',
+    dicas: ['Confira se a ordem não está invertida.', 'Se a ideia era comparar, use ==.'],
+  })],
   ['SyntaxError', /Maybe you meant '==' (or ':=' )?instead of '='/, () => ({
     titulo: 'Para comparar, use ==',
     explicacao: 'Um sinal de igual (=) guarda um valor em uma variável. Para perguntar "é igual?", o Python usa dois sinais (==).',
@@ -80,11 +87,6 @@ const REGRAS = [
     titulo: 'Número escrito de um jeito que o Python não entende',
     explicacao: 'Nomes de variável não podem começar com número, e números decimais usam ponto, não vírgula.',
     dicas: ['Troque 2nota por nota2.', 'Escreva 3.5 em vez de 3,5.'],
-  })],
-  ['SyntaxError', /cannot assign to (literal|expression|function call|comparison)/, () => ({
-    titulo: 'O lado esquerdo do = precisa ser um nome',
-    explicacao: 'Para guardar um valor, o nome da variável fica à esquerda e o valor à direita: idade = 20.',
-    dicas: ['Confira se a ordem não está invertida.', 'Se a ideia era comparar, use ==.'],
   })],
   ['SyntaxError', /f-string/, () => ({
     titulo: 'Problema dentro de uma f-string',
@@ -125,7 +127,7 @@ const REGRAS = [
     explicacao: 'As linhas de um mesmo bloco precisam começar exatamente na mesma coluna.',
     dicas: ['Use sempre 4 espaços por nível.', 'Confira se a linha indicada está alinhada com as outras do bloco.'],
   })],
-  [['TabError'], /./, () => ({
+  [['TabError'], /^/, () => ({
     titulo: 'Mistura de Tab com espaços',
     explicacao: 'No mesmo bloco, parte das linhas foi recuada com Tab e parte com espaços.',
     dicas: ['Apague o recuo das linhas do bloco e refaça todas do mesmo jeito (4 espaços).'],
@@ -142,7 +144,7 @@ const REGRAS = [
       'A variável precisa ser criada em uma linha anterior à linha que a usa.',
     ],
   })],
-  ['UnboundLocalError', /./, () => ({
+  ['UnboundLocalError', /^/, () => ({
     titulo: 'Variável usada antes de receber um valor dentro da função',
     explicacao: 'Dentro de uma função, a variável foi usada antes da linha que dá um valor a ela.',
     dicas: ['Dê um valor inicial à variável no começo da função.', 'Se o valor vem de fora, receba-o como parâmetro.'],
@@ -209,7 +211,7 @@ const REGRAS = [
     explicacao: 'Essa operação só aceita texto (str), e recebeu outro tipo de valor.',
     dicas: ['Converta com str(valor).'],
   })],
-  ['TypeError', /./, () => ({
+  ['TypeError', /^/, () => ({
     titulo: 'Tipo de valor errado para essa operação',
     explicacao: 'O Python tentou fazer uma operação com um valor de um tipo que não combina com ela.',
     dicas: ['Use print(type(variavel)) para ver o tipo de cada valor envolvido.', 'Lembre que input() sempre devolve texto.'],
@@ -239,12 +241,12 @@ const REGRAS = [
     explicacao: `Do lado esquerdo há ${m[1]} variáveis, mas do lado direito vieram mais valores do que isso.`,
     dicas: ['A quantidade de variáveis e de valores precisa ser igual.'],
   })],
-  ['ValueError', /is not in list|substring not found/, () => ({
+  ['ValueError', /not in list|substring not found/, () => ({
     titulo: 'O item procurado não existe',
     explicacao: 'Você pediu a posição de algo que não está na lista (ou no texto).',
     dicas: ['Antes de procurar, confira com: if item in lista.'],
   })],
-  ['ValueError', /./, () => ({
+  ['ValueError', /^/, () => ({
     titulo: 'Valor inválido para essa operação',
     explicacao: 'O tipo do valor está certo, mas o conteúdo não serve para o que foi pedido.',
     dicas: ['Mostre o valor com print() logo antes da linha do erro para ver o que chegou ali.'],
@@ -263,7 +265,7 @@ const REGRAS = [
   })],
 
   // ---------- outros ----------
-  ['ZeroDivisionError', /./, () => ({
+  ['ZeroDivisionError', /^/, () => ({
     titulo: 'Divisão por zero',
     explicacao: 'Não existe divisão por zero na matemática, e o Python também não faz.',
     dicas: ['Antes de dividir, confira com um if se o divisor é diferente de zero.'],
@@ -287,32 +289,32 @@ const REGRAS = [
     explicacao: 'O Python não encontrou esse módulo. Aqui no navegador funciona a biblioteca padrão do Python (math, random, datetime, json e outros).',
     dicas: ['Confira a escrita do nome do módulo.', 'Bibliotecas que precisam ser instaladas (como requests ou pandas) não estão disponíveis neste site.'],
   })],
-  ['FileNotFoundError', /./, () => ({
+  ['FileNotFoundError', /^/, () => ({
     titulo: 'Arquivo não encontrado',
     explicacao: 'O programa tentou abrir para leitura um arquivo que não existe.',
     dicas: ['Confira o nome do arquivo, com a extensão (por exemplo, notas.txt).', 'Para criar o arquivo, abra com o modo "w".'],
   })],
-  ['RecursionError', /./, () => ({
+  ['RecursionError', /^/, () => ({
     titulo: 'A função chamou a si mesma vezes demais',
     explicacao: 'Uma função que chama a si mesma precisa de um caso em que ela para. Aqui ela nunca parou.',
     dicas: ['Confira se existe um if que devolve um valor sem chamar a função de novo.'],
   })],
-  ['EOFError', /./, () => ({
+  ['EOFError', /^/, () => ({
     titulo: 'O programa pediu uma entrada que não existe',
     explicacao: 'Cada input() do programa lê uma linha do campo Entradas. O programa chamou input() mais vezes do que há linhas ali.',
     dicas: ['Escreva no campo Entradas uma linha para cada input() do programa.', 'Se o input() está dentro de um laço, confira se o laço termina.'],
   })],
-  ['AssertionError', /./, () => ({
+  ['AssertionError', /^/, () => ({
     titulo: 'Uma verificação (assert) falhou',
     explicacao: 'O programa tem um assert, e a condição dele deu falso.',
     dicas: [],
   })],
-  ['OverflowError', /./, () => ({
+  ['OverflowError', /^/, () => ({
     titulo: 'Número grande demais',
     explicacao: 'O resultado da conta ficou grande demais para um número com casas decimais.',
     dicas: ['Confira se algum laço não está multiplicando o valor mais vezes do que deveria.'],
   })],
-  ['MemoryError', /./, () => ({
+  ['MemoryError', /^/, () => ({
     titulo: 'Faltou memória',
     explicacao: 'O programa tentou guardar dados demais na memória.',
     dicas: ['Confira se alguma lista não está crescendo sem parar dentro de um laço.'],
@@ -320,12 +322,15 @@ const REGRAS = [
 ];
 
 /**
- * @param {{tipo?:string, mensagem?:string, linha?:number|null}} erro
+ * @param {{tipo?:string, mensagem?:string, texto?:string, linha?:number|null}} erro
  * @returns {{titulo:string, explicacao:string, dicas:string[], linha:number|null, pagina:string|null, tipo:string}}
  */
 export function explicarErro(erro) {
   const tipo = String(erro?.tipo || 'Erro').slice(0, 60);
-  const mensagem = String(erro?.mensagem || '').slice(0, 500);
+  let mensagem = String(erro?.mensagem || '').slice(0, 500);
+  // A sugestão "Did you mean" só aparece no texto do traceback, não na mensagem da exceção.
+  const sugestao = /\. Did you mean: '[^']+'/.exec(String(erro?.texto || '').slice(-600));
+  if (sugestao && !mensagem.includes('Did you mean')) mensagem += sugestao[0];
   const linha = Number.isInteger(erro?.linha) && erro.linha > 0 ? erro.linha : null;
   let achado = null;
   for (const [tipos, regex, montar] of REGRAS) {

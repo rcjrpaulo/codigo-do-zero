@@ -64,11 +64,11 @@ export function criarModelos(site) {
   // ---------- exercício ----------
   function testeHtml(t) {
     const partes = [];
-    for (const [nome, conteudo] of Object.entries(t.arquivos || {})) partes.push(`<dt>Arquivo <code>${esc(nome)}</code></dt><dd><pre class="saida">${esc(conteudo)}</pre></dd>`);
+    for (const [nome, conteudo] of Object.entries(t.arquivos)) partes.push(`<dt>Arquivo <code>${esc(nome)}</code></dt><dd><pre class="saida">${esc(conteudo)}</pre></dd>`);
     if (t.entrada.length) partes.push(`<dt>Entradas</dt><dd><pre class="saida">${esc(t.entrada.join('\n'))}</pre></dd>`);
     if (t.saida !== undefined) partes.push(`<dt>${t.modo === 'contem' ? 'A saída precisa conter' : 'Saída esperada'}</dt><dd><pre class="saida">${esc(t.saida)}</pre></dd>`);
     if (t.chamada !== undefined) partes.push(`<dt>Depois de rodar o seu código</dt><dd><code>${esc(t.chamada)}</code> precisa valer <code>${esc(t.esperado)}</code></dd>`);
-    for (const [nome, conteudo] of Object.entries(t.arquivosEsperados || {})) partes.push(`<dt>Arquivo <code>${esc(nome)}</code> no final</dt><dd><pre class="saida">${esc(conteudo)}</pre></dd>`);
+    for (const [nome, conteudo] of Object.entries(t.arquivosEsperados)) partes.push(`<dt>Arquivo <code>${esc(nome)}</code> no final</dt><dd><pre class="saida">${esc(conteudo)}</pre></dd>`);
     return `<li><p class="teste-nome">${esc(t.nome)}</p><dl>${partes.join('')}</dl></li>`;
   }
 
@@ -89,7 +89,7 @@ export function criarModelos(site) {
     };
     const usaEntrada = ex.testes.some((t) => t.entrada.length);
     return `<section class="exercicio" id="exercicio-${esc(ex.id)}" data-exercicio="${esc(ex.idGlobal)}"${op.solucaoLivre ? ' data-solucao-livre' : ''}>
-${h ? `<header class="exercicio-topo"><p class="exercicio-num">Exercício ${op.numero || ''}</p><${h}>${esc(ex.titulo)}</${h}></header>` : ''}
+${h ? `<header class="exercicio-topo"><p class="exercicio-num">Exercício ${op.numero}</p><${h}>${esc(ex.titulo)}</${h}></header>` : ''}
 <div class="enunciado prosa">${md(ex.enunciado)}</div>
 <div class="lab" data-lab="exercicio"${usaEntrada ? ' data-usa-entrada' : ''}>
 <p class="rotulo-codigo">${ex.inicial.trim() ? 'Código inicial' : 'Seu código'}</p>

@@ -19,7 +19,7 @@ function el(tag, classe, texto) {
   return e;
 }
 function botao(texto, classe) {
-  const b = el('button', `botao ${classe || ''}`.trim(), texto);
+  const b = el('button', `botao ${classe}`, texto);
   b.type = 'button';
   return b;
 }
@@ -210,7 +210,6 @@ function criarBancada(lab, op) {
     const r = await rodar(pedido, { aoEvento: (t, s) => painel.evento(t, s) });
     travar(false);
     estado.textContent = '';
-    if (r.ocupado) { estado.textContent = 'Outro código está rodando nesta página.'; return; }
     if (r.tempoEsgotado || r.interrompido || r.falha) { mostrarFalha(r); return; }
     if (r.saida_cortada) painel.aviso('O programa mostrou texto demais e foi interrompido. Confira se algum laço não está repetindo sem parar.', 'saida-aviso saida-tempo');
     if (r.erro) {
@@ -219,7 +218,6 @@ function criarBancada(lab, op) {
       if (r.erro.tipo === 'EOFError') campoEntradas.hidden = false;
     } else if (!r.saida_cortada) {
       painel.vazio();
-      if (r.entradas_total > r.entradas_usadas && r.entradas_usadas === 0 && !usaInput(codigoAtual)) { /* entradas sobrando sem input: nada a dizer */ }
     }
   }
 
@@ -262,7 +260,6 @@ function criarBancada(lab, op) {
     const resultados = await testar(testes.map((t) => montarPedido(codigoAtual, t)));
     travar(false);
     estado.textContent = '';
-    if (!resultados.length) { estado.textContent = 'Outro código está rodando nesta página.'; return; }
     if (resultados[0] && resultados[0].falha) {
       resultado.append(el('p', 'saida-aviso saida-tempo', 'Não foi possível carregar o Python. Confira sua conexão e tente de novo.'));
       return;
@@ -371,7 +368,7 @@ function montarExercicio(lab) {
         if (solucao.open && !tentou()) {
           solucao.open = false;
           avisoSolucao.textContent = 'Tente pelo menos uma vez com o botão Verificar. Depois disso a solução fica liberada.';
-        } else {
+        } else if (solucao.open) { // fechar pelo bloqueio acima também dispara "toggle": o aviso precisa continuar na tela
           avisoSolucao.textContent = '';
         }
       });

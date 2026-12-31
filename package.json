@@ -10,16 +10,19 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "validar": "node scripts/validar.mjs",
-    "test": "node --test \"test/*.test.mjs\"",
+    "test": "node --test --test-concurrency=3 \"test/*.test.mjs\"",
     "check": "node scripts/check.mjs",
     "e2e": "node scripts/e2e.mjs",
-    "servir": "node scripts/servir.mjs"
+    "servir": "node scripts/servir.mjs",
+    "coverage": "c8 --check-coverage --lines 99 --statements 99 --functions 99 --branches 99 npm test"
   },
   "license": "MIT",
   "dependencies": {
     "pyodide": "314.0.8"
   },
   "devDependencies": {
+    "c8": "9.1.0",
+    "jsdom": "31.3.0",
     "puppeteer-core": "26.3.0"
   }
 }

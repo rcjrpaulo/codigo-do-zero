@@ -28,7 +28,6 @@ function matar() {
 
 function concluir(valor) {
   const tarefa = atual;
-  if (!tarefa) return;
   clearTimeout(tarefa.timer);
   atual = null;
   avisar('livre');
@@ -48,7 +47,6 @@ function completarTestes(tarefa, motivo) {
 
 function estourouTempo() {
   const tarefa = atual;
-  if (!tarefa) return;
   matar();
   concluir(tarefa.tipo === 'rodar' ? { tempoEsgotado: true } : completarTestes(tarefa, { tempoEsgotado: true }));
 }

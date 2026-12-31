@@ -89,3 +89,7 @@ test('_headers traz CSP com frame-ancestors, nosniff, X-Frame-Options, Referrer-
     assert.ok(h.includes(trecho), trecho);
   }
 });
+
+test('config sem nome usa o nome do site', () => {
+  assert.equal(conferirConfig({ ...BASE, nome: 7 }).nome, 'Código do Zero');
+});

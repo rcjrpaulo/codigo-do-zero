@@ -97,3 +97,14 @@ test('sem localStorage (modo privado ou bloqueado) nada quebra', () => {
   assert.equal(a.apagarTudo(), 0);
   assert.equal(a.lerConsentimento(), null);
 });
+
+test('sem poder remover (armazenamento só de leitura) o site segue; id inválido e data estranha são ignorados', () => {
+  ls().setItem('cdz:nome', 'Ana');
+  ls().removeItem = () => { throw new Error('só leitura'); };
+  assert.equal(a.apagarTudo(), 1);
+  assert.equal(a.lerNome(), 'Ana');
+  assert.equal(a.lerRascunho('../x'), null);
+  a.removerRascunho('../x');
+  ls().setItem('cdz:consentimento', '{"v":1,"anuncios":true,"estatisticas":false,"em":42}');
+  assert.deepEqual(a.lerConsentimento(), { anuncios: true, estatisticas: false, em: '' });
+});
