@@ -88,16 +88,16 @@ export function serve({ dir, basePath = '', port = 8106 }) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const arg = (name, pattern) => {
+  const arg = (name, fallback) => {
     const i = process.argv.indexOf(`--${name}`);
-    return i > -1 ? process.argv[i + 1] : pattern;
+    return i > -1 ? process.argv[i + 1] : fallback;
   };
   const projectRoot = fileURLToPath(new URL('../', import.meta.url));
   const config = JSON.parse(readFileSync(join(projectRoot, 'site.config.json'), 'utf8'));
   const { url } = await serve({
     dir: join(projectRoot, arg('dir', 'dist')),
     basePath: (config.basePath || '').replace(/\/+$/, ''),
-    port: Number(arg('porta', 8106)),
+    port: Number(arg('port', 8106)),
   });
   console.log(`Serving at ${url}/  (Ctrl+C to stop)`);
 }
