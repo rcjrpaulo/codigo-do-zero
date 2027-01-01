@@ -1,72 +1,74 @@
-# Arquitetura
+# Architecture
 
-O build lê o Markdown, roda cada exemplo no Pyodide e escreve páginas completas: texto, código e saída aparecem sem
-JavaScript. No navegador, os scripts acrescentam o editor, a correção e o progresso. A correção que o aluno vê é a mesma que o
-`npm run validar` usa para conferir as soluções de referência.
+The build reads the Markdown, runs each example in Pyodide and writes complete pages: text, code and output show up without
+JavaScript. In the browser, the scripts add the editor, the grading and the progress. The grading that the student sees is the same one
+that `npm run validate` uses to check the reference solutions.
 
-## Camadas e sentido das dependências
+## Layers and direction of the dependencies
 
 ```
-src/js/nucleo  ◄── src/js                                    (navegador)
+src/js/core  ◄── src/js                                      (browser)
       ▲
-      ├──── scripts/lib/modelos ◄── scripts/build.mjs ──► scripts/paginas
-      │     (dados -> HTML)         (junta e grava)       (o que cada página diz)
-      ├──── scripts/lib/conteudo ◄──────┤
-      │     (Markdown -> dados)         └──► scripts/lib/{saidas,pyodide,versao,arquivos-de-apoio}.mjs
-      └──── scripts/validar.mjs
+      ├──── scripts/lib/templates ◄── scripts/build.mjs ──► scripts/pages
+      │     (data -> HTML)            (joins and writes)    (what each page says)
+      ├──── scripts/lib/content ◄───────┤
+      │     (Markdown -> data)          └──► scripts/lib/{outputs,pyodide,version,support-files}.mjs
+      └──── scripts/validate.mjs
 ```
 
-A seta aponta para quem é importado. O ESLint barra `src/js` importando `scripts/` ou `node:`, e `src/js/nucleo` importando algo de
-fora dele.
+The arrow points to what is imported. ESLint blocks `src/js` from importing `scripts/` or `node:`, and `src/js/core` from importing anything
+outside itself.
 
-- **`src/js/nucleo/`**: funções puras. `correcao.js` monta o pedido e avalia cada teste; `progresso.js` valida, registra e
-  resume; `erros-python.js` é a tabela mensagem do Python → explicação em português (a ordem das regras importa).
-- **`src/js/site.js`**: ponto de entrada. Importa cada parte só na página que tem o elemento dela.
-- **`src/js/laboratorio.js`**: registro de montadores por `data-lab`. `laboratorio/bancada.js` é o editor com botões,
-  `saida.js` mostra resultado e correção, `exercicio.js` cuida de dicas, solução travada e progresso.
-- **`src/js/executor.js`**: dono do Worker. Uma execução por vez; parar é encerrar o Worker e criar outro depois.
-- **`src/js/py-worker.js` e `src/py/harness.py`**: carregam o Pyodide e executam o código com `input()`, arquivos e semente do teste.
-- **`scripts/lib/conteudo/`**: um leitor por formato. Erro de formato diz arquivo e linha, e o build para.
-- **`scripts/lib/modelos/`**: recebe dados e devolve HTML. `moldura.mjs` tem cabeçalho, rodapé e `<head>`.
-- **`scripts/paginas/`**: cada função devolve a descrição de uma página (`caminho`, `titulo`, `descricao`, `corpo`…). Não
-  grava arquivo. `index.mjs` define a ordem do sitemap.
+- **`src/js/core/`**: pure functions. `grading.js` builds the request and grades each test case; `progress.js` validates, records and
+  summarizes, and translates the format of the first version of the site; `python-errors.js` is the table from Python message to explanation in Portuguese (the order of the rules matters).
+- **`src/js/site.js`**: entry point. Imports each part only on the page that has its element.
+- **`src/js/storage.js`**: the only access to localStorage. When it loads, `storage-migration.js` moves data saved under the old
+  Portuguese keys to the current ones.
+- **`src/js/lab.js`**: registry of builders by `data-lab`. `lab/workbench.js` is the editor with buttons,
+  `output.js` shows result and grading, `exercise.js` takes care of hints, locked solution and progress.
+- **`src/js/runner.js`**: owner of the Worker. One run at a time; stopping means terminating the Worker and creating another one later.
+- **`src/js/py-worker.js` and `src/py/harness.py`**: load Pyodide and run the code with `input()`, files and the seed of the test case.
+- **`scripts/lib/content/`**: one reader per format. A format error tells the file and line, and the build stops.
+- **`scripts/lib/templates/`**: receives data and returns HTML. `layout.mjs` has the header, footer and `<head>`.
+- **`scripts/pages/`**: each function returns the description of a page (`path`, `title`, `description`, `body`…). It does not
+  write files. `index.mjs` defines the sitemap order.
 
-## Como uma execução acontece
+## How a run happens
 
-1. Rodar chama `rodar(pedido)` no executor, que cria o Worker se preciso.
-2. O Worker baixa o Pyodide da própria origem, apaga do escopo rede e armazenamento e executa pelo harness.
-3. A saída chega em eventos e aparece aos poucos. Passou de 15 s (8 s por teste), o Worker é encerrado.
-4. No Verificar, cada teste vira um pedido, e `avaliarTeste()` compara o resultado na página.
+1. Run calls `run(request)` in the runner, which creates the Worker if needed.
+2. The Worker downloads Pyodide from our own origin, erases network and storage from its scope and executes through the harness.
+3. The output arrives in events and shows up little by little. Past 15 s (8 s per test case), the Worker is terminated.
+4. On Verify, each test case becomes a request, and `gradeTestCase()` compares the result in the page.
 
-## Onde colocar código novo
+## Where to put new code
 
-| Mudança | Lugar |
+| Change | Place |
 | --- | --- |
-| Aula, exercício, erro, guia ou termo | `conteudo/`, sem mexer em código |
-| Explicação de um erro do Python | `src/js/nucleo/erros-python.js`, com teste em `test/python.test.mjs` |
-| Regra de correção | `src/js/nucleo/correcao.js` |
-| Opção nova numa diretiva `:::` | leitor em `scripts/lib/conteudo/` e formato no `README.md` |
-| Página de texto | `scripts/paginas/institucionais.mjs` ou `legais.mjs`, e a lista em `index.mjs` |
-| Comportamento de tela | arquivo em `src/js/`, carregado por `site.js` só onde é usado |
+| Lesson, exercise, error, guide or term | `content/`, without touching code |
+| Explanation of a Python error | `src/js/core/python-errors.js`, with a test in `test/python.test.mjs` |
+| Grading rule | `src/js/core/grading.js` |
+| New option in a `:::` directive | reader in `scripts/lib/content/` and format in `README.md` |
+| Text page | `scripts/pages/institutional.mjs` or `legal.mjs`, and the list in `index.mjs` |
+| Screen behavior | a file in `src/js/`, loaded by `site.js` only where it is used |
 
-## Decisões
+## Decisions
 
-- **Pyodide no Worker, sem `SharedArrayBuffer`**: ele exige cabeçalhos que o GitHub Pages não envia. O custo é recarregar o
-  Python depois de um laço infinito.
-- **Sem empacotador**: os módulos vão para `dist/assets/v-<resumo>/` como estão. O e2e limita a menos de 25 as
-  requisições na abertura de uma aula, então dividir um arquivo de `src/js` em muitos tem preço. As páginas com editor
-  avisam o navegador de todos os módulos dele (`modulepreload`, lista montada por `scripts/lib/modulos-js.mjs`).
-- **Markdown próprio e pequeno**: escapa tudo e recusa o que não conhece. Conteúdo com erro não chega ao site.
-- **Cobertura com c8**: a cobertura nativa do `node:test` ainda é marcada como experimental no Node 22.
-- **CSP por `<meta>`**: é menos do que um cabeçalho HTTP, mas é o que o GitHub Pages permite.
+- **Pyodide in the Worker, without `SharedArrayBuffer`**: it requires headers that GitHub Pages does not send. The cost is reloading
+  Python after an infinite loop.
+- **No bundler**: the modules go to `dist/assets/v-<digest>/` as they are. The e2e limits the requests made when a lesson opens
+  to fewer than 25, so splitting a file of `src/js` into many has a price. The pages with an editor tell the browser
+  about all of its modules (`modulepreload`, a list built by `scripts/lib/js-modules.mjs`).
+- **Own, small Markdown**: it escapes everything and refuses what it does not know. Content with an error does not reach the site.
+- **Coverage with c8**: the native coverage of `node:test` is still marked as experimental in Node 22.
+- **CSP through `<meta>`**: it is less than an HTTP header, but it is what GitHub Pages allows.
 
-## Referências
+## References
 
 - [Node.js 22: test runner](https://nodejs.org/docs/latest-v22.x/api/test.html)
-- [ESLint: arquivos de configuração](https://eslint.org/docs/latest/use/configure/configuration-files)
-- [MDN: módulos JavaScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules)
+- [ESLint: configuration files](https://eslint.org/docs/latest/use/configure/configuration-files)
+- [MDN: JavaScript modules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules)
 - [web.dev: Core Web Vitals](https://web.dev/articles/vitals)
-- [web.dev: CSP restrita](https://web.dev/articles/strict-csp)
-- [web.dev: teste automático de acessibilidade](https://web.dev/learn/accessibility/test-automated)
-- [GitHub: uso seguro do Actions](https://docs.github.com/en/actions/reference/security/secure-use)
-- [Husky: como usar](https://typicode.github.io/husky/how-to.html)
+- [web.dev: strict CSP](https://web.dev/articles/strict-csp)
+- [web.dev: automated accessibility testing](https://web.dev/learn/accessibility/test-automated)
+- [GitHub: secure use of Actions](https://docs.github.com/en/actions/reference/security/secure-use)
+- [Husky: how to](https://typicode.github.io/husky/how-to.html)

@@ -1,25 +1,26 @@
-# Conteúdo
+# Content
 
-O formato completo está no `README.md` ("Formato do conteúdo"): leia inteiro antes de escrever uma aula. `npm run validar` roda
-tudo no Pyodide, e o build para se houver erro de formato.
+The complete format is in `README.md` (section "Formato do conteúdo", in Portuguese): read all of it before writing a lesson. `npm run validate` runs
+everything in Pyodide, and the build stops if there is a format error. The markers (`:::exercise`, `level: easy`…) are in English; what the
+student reads, Python code included, is in Portuguese.
 
-## Regras que o validador cobra
+## Rules that the validator enforces
 
-- A solução de referência passa em todos os testes, e o código inicial **não** passa (senão o teste não testa nada).
-- Exemplo `python` roda sem erro; exemplo `python erro=NameError` dá exatamente esse erro.
-- Cada exercício tem ao menos duas dicas, solução com explicação e um teste que confere alguma coisa.
+- The reference solution passes every test case, and the starter code does **not** (otherwise the test checks nothing).
+- A `python` example runs without errors; a `python error=NameError` example raises exactly that error.
+- Each exercise has at least two hints, a solution with an explanation and a test case that checks something.
 
-## Cuidados que ele não pega
+## Care that it does not take for you
 
-- **Não mude o id de exercício nem o nome de arquivo publicados**: o progresso guardado e a URL dependem deles.
-- Mudar o enunciado ou os testes de um exercício já resolvido não tira o "Resolvido" de ninguém.
-- Só use o que já foi ensinado até aquela aula. A ordem está em `conteudo/cursos/python/curso.json`.
-- Sorteio e conjuntos (`set`) dão saída diferente a cada build. Use só quando esse for o assunto.
-- A soma dos `minutos` das aulas aparece no certificado: estimativa honesta.
+- **Do not change a published exercise id or file name**: the saved progress and the URL depend on them.
+- Changing the statement or the test cases of an exercise already solved does not take the "Resolvido" (solved) badge from anyone.
+- Only use what has already been taught up to that lesson. The order is in `content/courses/python/course.json`.
+- Random numbers and sets (`set`) give a different output on each build. Use them only when they are the subject.
+- The sum of the `minutes` of the lessons appears on the certificate: an honest estimate.
 
-## Textos
+## Texts
 
-- Público iniciante, no celular: frase curta, uma ideia por parágrafo, "você", exemplo do dia a dia do Brasil.
-- Sem promessa de emprego, salário ou prazo. O certificado é de curso livre, sem vínculo com o MEC, e as páginas dizem isso.
-- Textos das páginas fixas ficam em `scripts/paginas/`. Título e descrição não se repetem (o build para).
-- Mudou o que o site guarda ou carrega: atualize a Política de Privacidade em `scripts/paginas/legais.mjs`.
+- Beginners, on a phone: short sentences, one idea per paragraph, "você", examples from everyday life in Brazil.
+- No promise of a job, salary or deadline. The certificate is from a free course with no link to the MEC (the Brazilian Ministry of Education), and the pages say so.
+- The texts of the fixed pages are in `scripts/pages/`. Title and description are not repeated (the build stops).
+- Changed what the site saves or loads: update the privacy policy in `scripts/pages/legal.mjs`.
