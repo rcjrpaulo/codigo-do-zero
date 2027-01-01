@@ -1,9 +1,9 @@
-// Markdown próprio, pequeno e seguro: tudo é escapado; nenhum HTML do autor passa direto
-// (a única exceção é <kbd>tecla</kbd>, reconhecida por padrão e remontada pelo gerador).
-import { esc, urlSegura } from '../../src/js/nucleo/escape.js';
+// Our own small and safe Markdown: everything is escaped; no HTML from the author goes straight through
+// (the only exception is <kbd>key</kbd>, recognized by pattern and rebuilt by the generator).
+import { esc, safeUrl } from '../../src/js/core/escape.js';
 
-export function slugificar(texto) {
-  return String(texto)
+export function slugify(text) {
+  return String(text)
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
@@ -17,25 +17,25 @@ const RE_INLINE =
 /**
  * @param ctx { base: string (basePath) }
  */
-export function inline(texto, ctx = {}) {
+export function inline(text, ctx = {}) {
   const base = ctx.base || '';
   let html = '';
-  let ultimo = 0;
+  let last = 0;
   RE_INLINE.lastIndex = 0;
-  const s = String(texto);
+  const s = String(text);
   for (let m = RE_INLINE.exec(s); m; m = RE_INLINE.exec(s)) {
-    html += esc(s.slice(ultimo, m.index));
-    ultimo = m.index + m[0].length;
+    html += esc(s.slice(last, m.index));
+    last = m.index + m[0].length;
     if (m[1] !== undefined) {
       html += `<code>${esc(m[1])}</code>`;
     } else if (m[2] !== undefined) {
-      const url = urlSegura(m[3]);
-      if (!url) throw new Error(`link não permitido no conteúdo: ${m[3]}`);
-      const rotulo = inline(m[2], ctx);
-      if (url.startsWith('/')) html += `<a href="${esc(base + url)}">${rotulo}</a>`;
-      else if (url.startsWith('#') || url.startsWith('mailto:')) html += `<a href="${esc(url)}">${rotulo}</a>`;
+      const url = safeUrl(m[3]);
+      if (!url) throw new Error(`link not allowed in the content: ${m[3]}`);
+      const label = inline(m[2], ctx);
+      if (url.startsWith('/')) html += `<a href="${esc(base + url)}">${label}</a>`;
+      else if (url.startsWith('#') || url.startsWith('mailto:')) html += `<a href="${esc(url)}">${label}</a>`;
       else
-        html += `<a href="${esc(url)}" rel="noopener noreferrer" target="_blank">${rotulo}<span class="so-leitor"> (abre em nova aba)</span></a>`;
+        html += `<a href="${esc(url)}" rel="noopener noreferrer" target="_blank">${label}<span class="sr-only"> (abre em nova aba)</span></a>`;
     } else if (m[4] !== undefined) {
       html += `<strong>${inline(m[4], ctx)}</strong>`;
     } else if (m[5] !== undefined) {
@@ -43,13 +43,13 @@ export function inline(texto, ctx = {}) {
     } else if (m[6] !== undefined) {
       html += `<kbd>${esc(m[6])}</kbd>`;
     }
-    RE_INLINE.lastIndex = ultimo;
+    RE_INLINE.lastIndex = last;
   }
-  return html + esc(s.slice(ultimo));
+  return html + esc(s.slice(last));
 }
 
-/** Texto puro (para meta description, JSON-LD etc.). */
-export function textoPuro(md) {
+/** Plain text (for the meta description, JSON-LD etc.). */
+export function plainText(md) {
   return String(md)
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/`([^`\n]+)`/g, '$1')
@@ -58,194 +58,193 @@ export function textoPuro(md) {
     .replace(/\*(?!\s)([^*\n]+?)(?<!\s)\*/g, '$1')
     .replace(/<\/?kbd>/g, '')
     .replace(/^\s*(#{1,6}|>|[-+]|\d+\.)\s+/gm, '')
-    .replace(/\[!(dica|nota|atencao)\]/g, '')
+    .replace(/\[!(tip|note|warning)\]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-const RE_CERCA = /^(`{3,})\s*(.*)$/;
+const RE_FENCE = /^(`{3,})\s*(.*)$/;
 
 /**
- * Quebra o texto em blocos de primeiro nível.
- * @returns Array<{tipo:'codigo', info:string, texto:string, linha:number} | {tipo:'linhas', linhas:string[], linha:number}>
+ * Splits the text into top-level blocks.
+ * @returns Array<{type:'code', info:string, text:string, line:number} | {type:'lines', lines:string[], line:number}>
  */
-export function separarCercas(texto, linhaInicial = 1) {
-  const linhas = String(texto).replace(/\r\n?/g, '\n').split('\n');
-  const blocos = [];
-  let atual = null;
-  for (let i = 0; i < linhas.length; i += 1) {
-    const m = RE_CERCA.exec(linhas[i]);
+export function splitFences(text, startLine = 1) {
+  const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+  const blocks = [];
+  let current = null;
+  for (let i = 0; i < lines.length; i += 1) {
+    const m = RE_FENCE.exec(lines[i]);
     if (m) {
-      const cerca = m[1];
+      const fence = m[1];
       const info = m[2].trim();
-      const inicio = i;
-      const corpo = [];
+      const start = i;
+      const body = [];
       i += 1;
-      while (i < linhas.length && !(linhas[i].startsWith(cerca) && linhas[i].trim() === cerca)) {
-        corpo.push(linhas[i]);
+      while (i < lines.length && !(lines[i].startsWith(fence) && lines[i].trim() === fence)) {
+        body.push(lines[i]);
         i += 1;
       }
-      if (i >= linhas.length)
-        throw new Error(`bloco de código aberto na linha ${linhaInicial + inicio} e nunca fechado`);
-      blocos.push({ tipo: 'codigo', info, texto: corpo.join('\n'), linha: linhaInicial + inicio });
-      atual = null;
+      if (i >= lines.length) throw new Error(`code block opened on line ${startLine + start} and never closed`);
+      blocks.push({ type: 'code', info, text: body.join('\n'), line: startLine + start });
+      current = null;
       continue;
     }
-    if (!atual) {
-      atual = { tipo: 'linhas', linhas: [], linha: linhaInicial + i };
-      blocos.push(atual);
+    if (!current) {
+      current = { type: 'lines', lines: [], line: startLine + i };
+      blocks.push(current);
     }
-    atual.linhas.push(linhas[i]);
+    current.lines.push(lines[i]);
   }
-  return blocos;
+  return blocks;
 }
 
-const ROTULOS = { dica: 'Dica', nota: 'Nota', atencao: 'Atenção' };
+const LABELS = { tip: 'Dica', note: 'Nota', warning: 'Atenção' };
 
-const vazia = l => l.trim() === '';
-const RE_LINHA_DE_TABELA = /^\|.*\|\s*$/;
+const isBlank = l => l.trim() === '';
+const RE_TABLE_ROW = /^\|.*\|\s*$/;
 const RE_ITEM = /^(\s*)([-+]|\d+\.)\s+(.*)$/;
-const RE_ITEM_SEM_RECUO = /^([-+]|\d+\.)\s/;
+const RE_UNINDENTED_ITEM = /^([-+]|\d+\.)\s/;
 
-// Cada leitor recebe as linhas a partir de `i`. Se a linha for o começo do seu bloco, devolve o HTML e a
-// posição seguinte: { html, fim }. Senão devolve null e o próximo leitor tenta.
+// Each reader gets the lines from `i` onwards. If the line starts its block, it returns the HTML and the
+// next position: { html, end }. Otherwise it returns null and the next reader tries.
 
-function lerTitulo(linhas, i, ctx) {
-  const m = /^(#{2,4})\s+(.+?)\s*$/.exec(linhas[i]);
-  if (!m && /^#\s/.test(linhas[i]))
-    throw new Error('não use título de nível 1 (#) no conteúdo: o título da página vem do front matter');
-  // Sem este aviso, a linha não seria de bloco nenhum e a leitura nunca sairia dela.
-  if (/^#{2,4}\s$/.test(linhas[i])) throw new Error('título sem texto no conteúdo');
+function readHeading(lines, i, ctx) {
+  const m = /^(#{2,4})\s+(.+?)\s*$/.exec(lines[i]);
+  if (!m && /^#\s/.test(lines[i]))
+    throw new Error('do not use a level 1 heading (#) in the content: the page title comes from the front matter');
+  // Without this error the line would belong to no block and the reading would never get past it.
+  if (/^#{2,4}\s$/.test(lines[i])) throw new Error('heading without text in the content');
   if (!m) return null;
-  const nivel = m[1].length;
-  return { html: `<h${nivel} id="${esc(slugificar(m[2]))}">${inline(m[2], ctx)}</h${nivel}>\n`, fim: i + 1 };
+  const level = m[1].length;
+  return { html: `<h${level} id="${esc(slugify(m[2]))}">${inline(m[2], ctx)}</h${level}>\n`, end: i + 1 };
 }
 
-function lerDivisoria(linhas, i) {
-  return /^---+\s*$/.test(linhas[i]) ? { html: '<hr>\n', fim: i + 1 } : null;
+function readRule(lines, i) {
+  return /^---+\s*$/.test(lines[i]) ? { html: '<hr>\n', end: i + 1 } : null;
 }
 
-/** Bloco de citação; se a primeira linha for [!dica], [!nota] ou [!atencao], vira um aviso. */
-function lerCitacao(linhas, i, ctx) {
-  let fim = i;
-  while (fim < linhas.length && linhas[fim].startsWith('>')) fim += 1;
-  if (fim === i) return null;
-  const corpo = linhas.slice(i, fim).map(l => l.replace(/^>\s?/, ''));
-  const marca = /^\[!(dica|nota|atencao)\]\s*(.*)$/.exec(corpo[0]);
-  if (!marca) return { html: `<blockquote>${renderLinhas(corpo, ctx)}</blockquote>\n`, fim };
-  corpo[0] = marca[2];
-  const rotulo = `<p class="aviso-rotulo">${ROTULOS[marca[1]]}</p>`;
-  return { html: `<aside class="aviso aviso-${marca[1]}">${rotulo}${renderLinhas(corpo, ctx)}</aside>\n`, fim };
+/** Quote block; if the first line is [!tip], [!note] or [!warning], it becomes a callout. */
+function readQuote(lines, i, ctx) {
+  let end = i;
+  while (end < lines.length && lines[end].startsWith('>')) end += 1;
+  if (end === i) return null;
+  const body = lines.slice(i, end).map(l => l.replace(/^>\s?/, ''));
+  const callout = /^\[!(tip|note|warning)\]\s*(.*)$/.exec(body[0]);
+  if (!callout) return { html: `<blockquote>${renderLines(body, ctx)}</blockquote>\n`, end };
+  body[0] = callout[2];
+  const label = `<p class="callout-label">${LABELS[callout[1]]}</p>`;
+  return { html: `<aside class="callout callout-${callout[1]}">${label}${renderLines(body, ctx)}</aside>\n`, end };
 }
 
-const celulas = linha =>
-  linha
+const cells = line =>
+  line
     .trim()
     .replace(/^\||\|$/g, '')
     .split(/(?<!\\)\|/)
     .map(c => c.trim().replace(/\\\|/g, '|'));
 
-function lerTabela(linhas, i, ctx) {
-  if (!RE_LINHA_DE_TABELA.test(linhas[i]) || !/^\|[\s:|-]+\|\s*$/.test(linhas[i + 1] ?? '')) return null;
-  const cab = celulas(linhas[i]);
-  let fim = i + 2;
-  let corpo = '';
-  for (; fim < linhas.length && RE_LINHA_DE_TABELA.test(linhas[fim]); fim += 1) {
-    const cs = celulas(linhas[fim]);
-    corpo += `<tr>${cab.map((_, k) => `<td>${inline(cs[k] ?? '', ctx)}</td>`).join('')}</tr>\n`;
+function readTable(lines, i, ctx) {
+  if (!RE_TABLE_ROW.test(lines[i]) || !/^\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '')) return null;
+  const header = cells(lines[i]);
+  let end = i + 2;
+  let body = '';
+  for (; end < lines.length && RE_TABLE_ROW.test(lines[end]); end += 1) {
+    const cs = cells(lines[end]);
+    body += `<tr>${header.map((_, k) => `<td>${inline(cs[k] ?? '', ctx)}</td>`).join('')}</tr>\n`;
   }
-  const topo = `<tr>${cab.map(c => `<th scope="col">${inline(c, ctx)}</th>`).join('')}</tr>`;
+  const top = `<tr>${header.map(c => `<th scope="col">${inline(c, ctx)}</th>`).join('')}</tr>`;
   return {
-    html: `<div class="tabela-rolavel" tabindex="0" role="region" aria-label="Tabela"><table><thead>${topo}</thead><tbody>\n${corpo}</tbody></table></div>\n`,
-    fim,
+    html: `<div class="scrollable-table" tabindex="0" role="region" aria-label="Tabela"><table><thead>${top}</thead><tbody>\n${body}</tbody></table></div>\n`,
+    end,
   };
 }
 
-/** Põe a linha na lista que está sendo lida. Devolve false quando a linha já não faz parte dela. */
-function acrescentarNaLista(itens, linha, ordenada) {
-  const m = RE_ITEM.exec(linha);
-  const ultimo = itens[itens.length - 1];
-  if (m && m[1].length === 0 && /\d/.test(m[2]) === ordenada) itens.push({ texto: [m[3]], filhos: [] });
-  else if (m && m[1].length >= 2) ultimo.filhos.push(linha.slice(Math.min(m[1].length, 4)));
-  else if (!/^\s{2,}\S/.test(linha)) return false;
-  else if (ultimo.filhos.length) ultimo.filhos.push(`  ${linha.trim()}`);
-  else ultimo.texto.push(linha.trim());
+/** Puts the line in the list being read. Returns false when the line is no longer part of it. */
+function appendToList(items, line, ordered) {
+  const m = RE_ITEM.exec(line);
+  const last = items[items.length - 1];
+  if (m && m[1].length === 0 && /\d/.test(m[2]) === ordered) items.push({ text: [m[3]], children: [] });
+  else if (m && m[1].length >= 2) last.children.push(line.slice(Math.min(m[1].length, 4)));
+  else if (!/^\s{2,}\S/.test(line)) return false;
+  else if (last.children.length) last.children.push(`  ${line.trim()}`);
+  else last.text.push(line.trim());
   return true;
 }
 
-function lerLista(linhas, i, ctx) {
-  const primeiro = RE_ITEM.exec(linhas[i]);
-  if (!primeiro || primeiro[1].length > 0) return null;
-  const ordenada = /\d/.test(primeiro[2]);
-  const itens = [];
-  let fim = i;
-  while (fim < linhas.length && acrescentarNaLista(itens, linhas[fim], ordenada)) fim += 1;
-  const tag = ordenada ? 'ol' : 'ul';
-  const htmlDoItem = it =>
-    `<li>${inline(it.texto.join(' '), ctx)}${it.filhos.length ? renderLinhas(it.filhos, ctx) : ''}</li>`;
-  return { html: `<${tag}>\n${itens.map(htmlDoItem).join('\n')}\n</${tag}>\n`, fim };
+function readList(lines, i, ctx) {
+  const first = RE_ITEM.exec(lines[i]);
+  if (!first || first[1].length > 0) return null;
+  const ordered = /\d/.test(first[2]);
+  const items = [];
+  let end = i;
+  while (end < lines.length && appendToList(items, lines[end], ordered)) end += 1;
+  const tag = ordered ? 'ol' : 'ul';
+  const itemHtml = it =>
+    `<li>${inline(it.text.join(' '), ctx)}${it.children.length ? renderLines(it.children, ctx) : ''}</li>`;
+  return { html: `<${tag}>\n${items.map(itemHtml).join('\n')}\n</${tag}>\n`, end };
 }
 
-/** Último da fila: aceita qualquer linha e vai até uma linha vazia ou o começo de outro bloco. */
-function lerParagrafo(linhas, i, ctx) {
-  const acaba = l => vazia(l) || /^(#{1,4}\s|>|---+\s*$)/.test(l);
-  let fim = i;
-  while (fim < linhas.length && !acaba(linhas[fim]) && !(fim > i && RE_ITEM_SEM_RECUO.test(linhas[fim]))) fim += 1;
-  const texto = linhas
-    .slice(i, fim)
+/** Last in the queue: accepts any line and goes up to an empty line or the start of another block. */
+function readParagraph(lines, i, ctx) {
+  const isEnd = l => isBlank(l) || /^(#{1,4}\s|>|---+\s*$)/.test(l);
+  let end = i;
+  while (end < lines.length && !isEnd(lines[end]) && !(end > i && RE_UNINDENTED_ITEM.test(lines[end]))) end += 1;
+  const text = lines
+    .slice(i, end)
     .map(l => l.trim())
     .join(' ');
-  return { html: `<p>${inline(texto, ctx)}</p>\n`, fim };
+  return { html: `<p>${inline(text, ctx)}</p>\n`, end };
 }
 
-const LEITORES = [lerTitulo, lerDivisoria, lerCitacao, lerTabela, lerLista, lerParagrafo];
+const READERS = [readHeading, readRule, readQuote, readTable, readList, readParagraph];
 
-function renderLinhas(linhas, ctx) {
+function renderLines(lines, ctx) {
   let html = '';
   let i = 0;
-  while (i < linhas.length) {
-    if (vazia(linhas[i])) {
+  while (i < lines.length) {
+    if (isBlank(lines[i])) {
       i += 1;
       continue;
     }
-    let bloco = null;
-    for (const ler of LEITORES) {
-      bloco = ler(linhas, i, ctx);
-      if (bloco) break;
+    let block = null;
+    for (const read of READERS) {
+      block = read(lines, i, ctx);
+      if (block) break;
     }
-    html += bloco.html;
-    i = bloco.fim;
+    html += block.html;
+    i = block.end;
   }
   return html;
 }
 
 /**
- * Converte Markdown em HTML.
- * @param ctx { base, codigo?: (info, texto, linha) => string }
+ * Converts Markdown into HTML.
+ * @param ctx { base, code?: (info, text, line) => string }
  */
-export const markdown = (texto, ctx = {}) => markdownDeBlocos(separarCercas(texto), ctx);
+export const markdown = (text, ctx = {}) => blocksToMarkdown(splitFences(text), ctx);
 
-/** Igual a markdown(), mas para blocos já separados por separarCercas(). */
-export function markdownDeBlocos(blocos, ctx = {}) {
+/** Same as markdown(), but for blocks already split by splitFences(). */
+export function blocksToMarkdown(blocks, ctx = {}) {
   let html = '';
-  for (const bloco of blocos) {
-    if (bloco.tipo === 'codigo') {
-      html += ctx.codigo
-        ? ctx.codigo(bloco.info, bloco.texto, bloco.linha)
-        : `<pre class="codigo"><code>${esc(bloco.texto)}</code></pre>\n`;
+  for (const block of blocks) {
+    if (block.type === 'code') {
+      html += ctx.code
+        ? ctx.code(block.info, block.text, block.line)
+        : `<pre class="code"><code>${esc(block.text)}</code></pre>\n`;
     } else {
-      html += renderLinhas(bloco.linhas, ctx);
+      html += renderLines(block.lines, ctx);
     }
   }
   return html;
 }
 
-/** Texto puro de uma lista de blocos (ignora blocos de código). */
-export function textoDeBlocos(blocos) {
-  return textoPuro(
-    blocos
-      .filter(b => b.tipo === 'linhas')
-      .map(b => b.linhas.join('\n'))
+/** Plain text of a list of blocks (ignores code blocks). */
+export function blocksText(blocks) {
+  return plainText(
+    blocks
+      .filter(b => b.type === 'lines')
+      .map(b => b.lines.join('\n'))
       .join('\n')
   );
 }

@@ -1,14 +1,14 @@
-// Criação de elementos. O texto entra sempre com textContent: nada do que o aluno escreve vira HTML.
+// Element creation. Text always goes in through textContent: nothing the student writes becomes HTML.
 
-export function el(tag, classe, texto) {
+export function el(tag, className, text) {
   const e = document.createElement(tag);
-  if (classe) e.className = classe;
-  if (texto !== undefined) e.textContent = texto;
+  if (className) e.className = className;
+  if (text !== undefined) e.textContent = text;
   return e;
 }
 
-export function botao(texto, classe) {
-  const b = el('button', classe ? `botao ${classe}` : 'botao', texto);
+export function button(text, className) {
+  const b = el('button', className ? `button ${className}` : 'button', text);
   b.type = 'button';
   return b;
 }

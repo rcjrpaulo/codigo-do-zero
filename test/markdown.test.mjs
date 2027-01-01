@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { markdown, inline, textoPuro, slugificar } from '../scripts/lib/markdown.mjs';
-import { separarFrontMatter, conferirMeta, ErroDeConteudo } from '../scripts/lib/frontmatter.mjs';
+import { markdown, inline, plainText, slugify } from '../scripts/lib/markdown.mjs';
+import { splitFrontMatter, validateMeta, ContentError } from '../scripts/lib/frontmatter.mjs';
 
 const ctx = {
   base: '/codigo-do-zero',
-  codigo: (info, texto) => `<pre data-info="${info}">${texto.replace(/</g, '&lt;')}</pre>`,
+  code: (info, text) => `<pre data-info="${info}">${text.replace(/</g, '&lt;')}</pre>`,
 };
 
-test('markdown escapa HTML do autor em parágrafos, listas, tabelas e títulos', () => {
+test('markdown escapes the author HTML in paragraphs, lists, tables and headings', () => {
   const html = markdown(
     [
       '## Título <script>alert(1)</script>',
@@ -21,7 +21,7 @@ test('markdown escapa HTML do autor em parágrafos, listas, tabelas e títulos',
       '|---|---|',
       '| <svg onload=alert(1)> | ok |',
       '',
-      '> [!atencao]',
+      '> [!warning]',
       '> cuidado <script>x</script>',
     ].join('\n'),
     ctx
@@ -30,7 +30,7 @@ test('markdown escapa HTML do autor em parágrafos, listas, tabelas e títulos',
   assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'));
 });
 
-test('markdown recusa links javascript:, data: e protocolo relativo', () => {
+test('markdown refuses javascript:, data: and protocol-relative links', () => {
   for (const url of [
     'javascript:alert(1)',
     'JAVASCRIPT:alert(1)',
@@ -38,18 +38,18 @@ test('markdown recusa links javascript:, data: e protocolo relativo', () => {
     '//evil.example',
     'vbscript:x',
   ]) {
-    assert.throws(() => markdown(`Veja [aqui](${url}).`, ctx), /link não permitido/, url);
+    assert.throws(() => markdown(`Veja [aqui](${url}).`, ctx), /link not allowed/, url);
   }
 });
 
-test('links internos recebem o basePath e links externos recebem rel seguro', () => {
+test('internal links get the basePath and external links get a safe rel', () => {
   assert.equal(inline('[curso](/python/)', ctx), '<a href="/codigo-do-zero/python/">curso</a>');
-  const externo = inline('[docs](https://docs.python.org/pt-br/3/)', ctx);
-  assert.match(externo, /href="https:\/\/docs\.python\.org\/pt-br\/3\/" rel="noopener noreferrer" target="_blank"/);
+  const external = inline('[docs](https://docs.python.org/pt-br/3/)', ctx);
+  assert.match(external, /href="https:\/\/docs\.python\.org\/pt-br\/3\/" rel="noopener noreferrer" target="_blank"/);
   assert.equal(inline('[a"b](/x/?q="><script>)', ctx).includes('<script>'), false);
 });
 
-test('inline: código, negrito, itálico e kbd; nada mais vira tag', () => {
+test('inline: code, bold, italic and kbd; nothing else becomes a tag', () => {
   assert.equal(
     inline('`a < b` e **forte** e *leve* e <kbd>Tab</kbd>'),
     '<code>a &lt; b</code> e <strong>forte</strong> e <em>leve</em> e <kbd>Tab</kbd>'
@@ -58,60 +58,60 @@ test('inline: código, negrito, itálico e kbd; nada mais vira tag', () => {
   assert.equal(inline('2 * 3 * 4'), '2 * 3 * 4');
 });
 
-test('markdown não aceita título de nível 1 (o h1 é do modelo da página)', () => {
+test('markdown does not accept a level 1 heading (the h1 belongs to the page template)', () => {
   assert.throws(() => markdown('# Título', ctx));
 });
 
-test('blocos de código passam pelo gerador informado, com o texto intacto', () => {
-  const html = markdown('Antes\n\n```python erro=NameError\nprint(x)\n```\n\nDepois', ctx);
-  assert.ok(html.includes('<pre data-info="python erro=NameError">print(x)</pre>'));
+test('code blocks go through the given generator, with the text intact', () => {
+  const html = markdown('Antes\n\n```python error=NameError\nprint(x)\n```\n\nDepois', ctx);
+  assert.ok(html.includes('<pre data-info="python error=NameError">print(x)</pre>'));
 });
 
-test('textoPuro e slugificar', () => {
+test('plainText and slugify', () => {
   assert.equal(
-    textoPuro('## Olá\n\nUse `print()` e veja [o curso](/python/) **agora**.'),
+    plainText('## Olá\n\nUse `print()` e veja [o curso](/python/) **agora**.'),
     'Olá Use print() e veja o curso agora.'
   );
-  assert.equal(slugificar('Função (def) & Ação!'), 'funcao-def-acao');
+  assert.equal(slugify('Função (def) & Ação!'), 'funcao-def-acao');
 });
 
-test('front matter: lê texto e listas, recusa o que está fora do formato', () => {
-  const { meta, corpo, linhaDoCorpo } = separarFrontMatter(
-    '---\ntitulo: "Olá: mundo"\nobjetivos:\n  - um\n  - dois\n---\n\nCorpo',
+test('front matter: reads text and lists, refuses what is outside the format', () => {
+  const { meta, body, bodyLine } = splitFrontMatter(
+    '---\ntitle: "Olá: mundo"\nobjectives:\n  - um\n  - dois\n---\n\nCorpo',
     'x.md'
   );
-  assert.deepEqual(meta, { titulo: 'Olá: mundo', objetivos: ['um', 'dois'] });
-  assert.equal(corpo.trim(), 'Corpo');
-  assert.equal(linhaDoCorpo, 7);
-  assert.throws(() => separarFrontMatter('sem front matter', 'x.md'), ErroDeConteudo);
-  assert.throws(() => separarFrontMatter('---\ntitulo: a\ntitulo: b\n---\n', 'x.md'), /repetida/);
-  assert.throws(() => separarFrontMatter('---\n__proto__: a\n---\n', 'x.md'), /inválida/);
-  assert.throws(() => separarFrontMatter('---\n  - solto\n---\n', 'x.md'), /sem uma chave/);
+  assert.deepEqual(meta, { title: 'Olá: mundo', objectives: ['um', 'dois'] });
+  assert.equal(body.trim(), 'Corpo');
+  assert.equal(bodyLine, 7);
+  assert.throws(() => splitFrontMatter('sem front matter', 'x.md'), ContentError);
+  assert.throws(() => splitFrontMatter('---\ntitle: a\ntitle: b\n---\n', 'x.md'), /repeated/);
+  assert.throws(() => splitFrontMatter('---\n__proto__: a\n---\n', 'x.md'), /invalid/);
+  assert.throws(() => splitFrontMatter('---\n  - solto\n---\n', 'x.md'), /without a key/);
 });
 
-test('conferirMeta: chave desconhecida, obrigatória ausente, tipos e limites', () => {
-  const esquema = {
-    titulo: { tipo: 'texto', obrigatorio: true, max: 10 },
-    minutos: { tipo: 'inteiro', min: 5, max: 60 },
-    nivel: { tipo: 'opcoes', opcoes: ['facil', 'medio'] },
-    em: { tipo: 'data' },
+test('validateMeta: unknown key, missing required key, types and limits', () => {
+  const schema = {
+    title: { type: 'text', required: true, max: 10 },
+    minutes: { type: 'integer', min: 5, max: 60 },
+    level: { type: 'options', options: ['easy', 'medio'] },
+    date: { type: 'date' },
   };
-  assert.deepEqual(conferirMeta({ titulo: 'Oi', minutos: '15', nivel: 'facil', em: '2026-12-30' }, esquema, 'x.md'), {
-    titulo: 'Oi',
-    minutos: 15,
-    nivel: 'facil',
-    em: '2026-12-30',
+  assert.deepEqual(validateMeta({ title: 'Oi', minutes: '15', level: 'easy', date: '2026-12-30' }, schema, 'x.md'), {
+    title: 'Oi',
+    minutes: 15,
+    level: 'easy',
+    date: '2026-12-30',
   });
-  assert.throws(() => conferirMeta({ titulo: 'Oi', outra: 'x' }, esquema, 'x.md'), /desconhecida/);
-  assert.throws(() => conferirMeta({}, esquema, 'x.md'), ErroDeConteudo);
-  assert.throws(() => conferirMeta({ titulo: 'longo demais mesmo' }, esquema, 'x.md'), ErroDeConteudo);
-  assert.throws(() => conferirMeta({ titulo: 'Oi', minutos: '3' }, esquema, 'x.md'), ErroDeConteudo);
-  assert.throws(() => conferirMeta({ titulo: 'Oi', minutos: 'dez' }, esquema, 'x.md'), ErroDeConteudo);
-  assert.throws(() => conferirMeta({ titulo: 'Oi', nivel: 'impossivel' }, esquema, 'x.md'), ErroDeConteudo);
-  assert.throws(() => conferirMeta({ titulo: 'Oi', em: '2026-02-31' }, esquema, 'x.md'), ErroDeConteudo);
+  assert.throws(() => validateMeta({ title: 'Oi', other: 'x' }, schema, 'x.md'), /unknown/);
+  assert.throws(() => validateMeta({}, schema, 'x.md'), ContentError);
+  assert.throws(() => validateMeta({ title: 'longo demais mesmo' }, schema, 'x.md'), ContentError);
+  assert.throws(() => validateMeta({ title: 'Oi', minutes: '3' }, schema, 'x.md'), ContentError);
+  assert.throws(() => validateMeta({ title: 'Oi', minutes: 'dez' }, schema, 'x.md'), ContentError);
+  assert.throws(() => validateMeta({ title: 'Oi', level: 'impossible' }, schema, 'x.md'), ContentError);
+  assert.throws(() => validateMeta({ title: 'Oi', date: '2026-02-31' }, schema, 'x.md'), ContentError);
 });
 
-test('markdown: listas com continuação, sublista, listas coladas, linha horizontal, citação e tabela irregular', () => {
+test('markdown: lists with continuation, nested list, adjacent lists, horizontal rule, quote and irregular table', () => {
   const html = markdown(
     [
       '1. um',
@@ -147,34 +147,34 @@ test('markdown: listas com continuação, sublista, listas coladas, linha horizo
   assert.match(html, /<p>parágrafo<\/p>\n<ul>\n<li>lista colada<\/li>\n<\/ul>\n<p>fim da lista<\/p>/);
 });
 
-test('markdown: âncora e e-mail não abrem aba nova; rótulo de link aceita formatação; código sem gerador é escapado', () => {
+test('markdown: anchors and e-mails do not open a new tab; a link label accepts formatting; code without a generator is escaped', () => {
   assert.equal(inline('[a](#topo) [b](mailto:a@b.com)', ctx), '<a href="#topo">a</a> <a href="mailto:a@b.com">b</a>');
   assert.equal(inline('**veja [y](/z/)**'), '<strong>veja <a href="/z/">y</a></strong>');
   assert.equal(inline('[*a* `b`](/z/)'), '<a href="/z/"><em>a</em> <code>b</code></a>');
-  assert.equal(markdown('```\n<b>\n```'), '<pre class="codigo"><code>&lt;b&gt;</code></pre>\n');
-  assert.throws(() => markdown('a\n```python\nx'), /aberto na linha 2 e nunca fechado/);
+  assert.equal(markdown('```\n<b>\n```'), '<pre class="code"><code>&lt;b&gt;</code></pre>\n');
+  assert.throws(() => markdown('a\n```python\nx'), /opened on line 2 and never closed/);
 });
 
-test('front matter: fechamento, comentário, listas vazias, tipos trocados, data e tamanho mínimo', () => {
-  assert.throws(() => separarFrontMatter('---\ntitulo: a', 'x.md'), /fechamento/);
-  assert.throws(() => separarFrontMatter('---\nitens:\n  - ""\n---', 'x.md'), /item de lista vazio/);
-  assert.deepEqual(separarFrontMatter('---\n# comentário\n\ntitulo: a\n---', 'x.md').meta, { titulo: 'a' });
-  const esquema = {
-    itens: { tipo: 'lista', min: 2 },
-    livre: { tipo: 'lista' },
-    texto: { tipo: 'texto', min: 5 },
-    em: { tipo: 'data' },
+test('front matter: closing line, comment, empty lists, swapped types, date and minimum size', () => {
+  assert.throws(() => splitFrontMatter('---\ntitle: a', 'x.md'), /closing/);
+  assert.throws(() => splitFrontMatter('---\nitens:\n  - ""\n---', 'x.md'), /empty list item/);
+  assert.deepEqual(splitFrontMatter('---\n# comment\n\ntitle: a\n---', 'x.md').meta, { title: 'a' });
+  const schema = {
+    items: { type: 'list', min: 2 },
+    free: { type: 'list' },
+    text: { type: 'text', min: 5 },
+    date: { type: 'date' },
   };
-  const recusa = (meta, motivo) => assert.throws(() => conferirMeta(meta, esquema, 'x.md'), motivo);
-  recusa({ itens: 'a' }, /precisa ser uma lista/);
-  recusa({ itens: ['a'] }, /pelo menos 2/);
-  recusa({ texto: ['a'] }, /valor simples/);
-  recusa({ texto: 'abc' }, /mínimo é 5/);
-  recusa({ em: 'ontem' }, /data válida/);
-  assert.deepEqual(conferirMeta({ livre: [] }, esquema, 'x.md'), { livre: [] });
+  const refuses = (meta, reason) => assert.throws(() => validateMeta(meta, schema, 'x.md'), reason);
+  refuses({ items: 'a' }, /must be a list/);
+  refuses({ items: ['a'] }, /at least 2/);
+  refuses({ text: ['a'] }, /a single value/);
+  refuses({ text: 'abc' }, /minimum is 5/);
+  refuses({ date: 'ontem' }, /valid date/);
+  assert.deepEqual(validateMeta({ free: [] }, schema, 'x.md'), { free: [] });
 });
 
-test('título sem texto é recusado, em vez de travar o build', () => {
-  assert.throws(() => markdown('texto\n\n## \n\nmais'), /título sem texto/);
-  assert.throws(() => markdown('> ### '), /título sem texto/);
+test('a heading without text is refused, instead of freezing the build', () => {
+  assert.throws(() => markdown('texto\n\n## \n\nmais'), /heading without text/);
+  assert.throws(() => markdown('> ### '), /heading without text/);
 });

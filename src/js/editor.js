@@ -1,123 +1,123 @@
-// Editor de código simples: <textarea> com numeração de linhas, Tab para recuar e Enter que mantém o recuo.
-// Pensado para celular: sem dependências, sem quebra automática de linha, fonte de 16px (não dá zoom no iOS).
+// Simple code editor: <textarea> with line numbers, Tab to indent and an Enter that keeps the indentation.
+// Designed for phones: no dependencies, no automatic line wrapping, 16px font (iOS does not zoom in).
 import { el } from './dom.js';
 
-const RECUO = '    ';
-const MAX_LINHAS_VISIVEIS = 24;
+const INDENT = '    ';
+const MAX_VISIBLE_LINES = 24;
 
-function criarElementos(rotulo) {
-  const raiz = el('div', 'editor');
-  const numeros = el('div', 'editor-linhas');
-  numeros.setAttribute('aria-hidden', 'true');
-  const marca = el('div', 'editor-marca');
-  marca.hidden = true;
-  const area = el('textarea', 'editor-texto');
+function createElements(label) {
+  const root = el('div', 'editor');
+  const numbers = el('div', 'editor-lines');
+  numbers.setAttribute('aria-hidden', 'true');
+  const mark = el('div', 'editor-mark');
+  mark.hidden = true;
+  const area = el('textarea', 'editor-text');
   area.spellcheck = false;
-  const atributos = {
+  const attributes = {
     autocapitalize: 'off',
     autocomplete: 'off',
     autocorrect: 'off',
     wrap: 'off',
-    'aria-label': rotulo || 'Editor de código Python',
+    'aria-label': label || 'Editor de código Python',
   };
-  for (const [nome, valor] of Object.entries(atributos)) area.setAttribute(nome, valor);
+  for (const [name, value] of Object.entries(attributes)) area.setAttribute(name, value);
   area.maxLength = 20000;
-  const ajuda = el('p', 'editor-ajuda', 'Tab recua o código. Para sair do editor pelo teclado: Esc e depois Tab.');
-  ajuda.id = `ajuda-editor-${Math.random().toString(36).slice(2, 8)}`;
-  area.setAttribute('aria-describedby', ajuda.id);
-  const corpo = el('div', 'editor-corpo');
-  corpo.append(numeros, marca, area);
-  raiz.append(corpo, ajuda);
-  return { raiz, numeros, marca, area };
+  const help = el('p', 'editor-help', 'Tab recua o código. Para sair do editor pelo teclado: Esc e depois Tab.');
+  help.id = `editor-help-${Math.random().toString(36).slice(2, 8)}`;
+  area.setAttribute('aria-describedby', help.id);
+  const body = el('div', 'editor-body');
+  body.append(numbers, mark, area);
+  root.append(body, help);
+  return { root, numbers, mark, area };
 }
 
-/** Posição da linha `n` (1 = primeira) na área visível, ou null quando ela não aparece. */
-function posicaoDaLinha(area, n) {
+/** Position of line `n` (1 = first) in the visible area, or null when it is not in view. */
+function linePosition(area, n) {
   if (!Number.isInteger(n) || n < 1) return null;
-  const estilo = window.getComputedStyle(area);
-  const altura = parseFloat(estilo.lineHeight) || 24;
-  const y = (parseFloat(estilo.paddingTop) || 0) + (n - 1) * altura - area.scrollTop;
-  return y < 0 || y > area.clientHeight - altura / 2 ? null : { y, altura };
+  const style = window.getComputedStyle(area);
+  const height = parseFloat(style.lineHeight) || 24;
+  const y = (parseFloat(style.paddingTop) || 0) + (n - 1) * height - area.scrollTop;
+  return y < 0 || y > area.clientHeight - height / 2 ? null : { y, height };
 }
 
-// ---------- teclado ----------
+// ---------- keyboard ----------
 
-const inicioDaLinha = area => area.value.slice(0, area.selectionStart).lastIndexOf('\n') + 1;
-const linhaAteOCursor = area => area.value.slice(inicioDaLinha(area), area.selectionStart);
-const semSelecao = area => area.selectionStart === area.selectionEnd;
+const lineStart = area => area.value.slice(0, area.selectionStart).lastIndexOf('\n') + 1;
+const lineUpToCursor = area => area.value.slice(lineStart(area), area.selectionStart);
+const withoutSelection = area => area.selectionStart === area.selectionEnd;
 
-/** Troca a seleção por `texto` pelo comando do navegador, que mantém o desfazer (Ctrl+Z). */
-function inserirComDesfazer(area, texto) {
+/** Replaces the selection with `text` through the browser command, which keeps undo working (Ctrl+Z). */
+function insertWithUndo(area, text) {
   try {
-    if (texto !== '') return document.execCommand('insertText', false, texto);
-    // Texto vazio = só apagar a seleção ("insertText" com texto vazio apaga caracteres a mais no Chrome).
-    return semSelecao(area) || document.execCommand('delete');
+    if (text !== '') return document.execCommand('insertText', false, text);
+    // Empty text = just delete the selection ("insertText" with empty text deletes extra characters in Chrome).
+    return withoutSelection(area) || document.execCommand('delete');
   } catch {
     return false;
   }
 }
 
-function inserir(area, texto) {
+function insert(area, text) {
   area.focus();
-  if (inserirComDesfazer(area, texto)) return;
-  // Plano B, sem desfazer: o evento avisa o editor, como o comando do navegador faria.
-  area.setRangeText(texto, area.selectionStart, area.selectionEnd, 'end');
+  if (insertWithUndo(area, text)) return;
+  // Plan B, without undo: the event notifies the editor, as the browser command would.
+  area.setRangeText(text, area.selectionStart, area.selectionEnd, 'end');
   area.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-/** Recua (ou tira o recuo de) todas as linhas tocadas pela seleção. */
-function recuarBloco(area, tirar) {
+/** Indents (or outdents) every line touched by the selection. */
+function indentBlock(area, outdent) {
   const v = area.value;
-  const inicio = inicioDaLinha(area);
-  const quebra = v.indexOf('\n', Math.max(area.selectionEnd - 1, area.selectionStart));
-  const fim = quebra === -1 ? v.length : quebra;
-  const novo = v
-    .slice(inicio, fim)
+  const start = lineStart(area);
+  const newline = v.indexOf('\n', Math.max(area.selectionEnd - 1, area.selectionStart));
+  const end = newline === -1 ? v.length : newline;
+  const fresh = v
+    .slice(start, end)
     .split('\n')
-    .map(l => (tirar ? l.replace(/^( {1,4}|\t)/, '') : RECUO + l))
+    .map(l => (outdent ? l.replace(/^( {1,4}|\t)/, '') : INDENT + l))
     .join('\n');
-  area.setSelectionRange(inicio, fim);
-  inserir(area, novo);
-  area.setSelectionRange(inicio, inicio + novo.length);
+  area.setSelectionRange(start, end);
+  insert(area, fresh);
+  area.setSelectionRange(start, start + fresh.length);
 }
 
 function tab(area, ev) {
   ev.preventDefault();
-  const variasLinhas = area.value.slice(area.selectionStart, area.selectionEnd).includes('\n');
-  if (ev.shiftKey || variasLinhas) recuarBloco(area, ev.shiftKey);
-  else inserir(area, ' '.repeat(4 - (linhaAteOCursor(area).length % 4)));
+  const multiLine = area.value.slice(area.selectionStart, area.selectionEnd).includes('\n');
+  if (ev.shiftKey || multiLine) indentBlock(area, ev.shiftKey);
+  else insert(area, ' '.repeat(4 - (lineUpToCursor(area).length % 4)));
 }
 
-/** Nova linha com o mesmo recuo da anterior, e um nível a mais depois de ":". */
+/** New line with the same indentation as the previous one, plus one more level after ":". */
 function enter(area, ev) {
   if (ev.shiftKey || ev.ctrlKey || ev.metaKey) return;
-  const linha = linhaAteOCursor(area);
-  const recuo = /^[ \t]*/.exec(linha)[0] + (/:\s*(#.*)?$/.test(linha) ? RECUO : '');
+  const line = lineUpToCursor(area);
+  const indent = /^[ \t]*/.exec(line)[0] + (/:\s*(#.*)?$/.test(line) ? INDENT : '');
   ev.preventDefault();
-  inserir(area, `\n${recuo}`);
+  insert(area, `\n${indent}`);
 }
 
-/** No meio do recuo, apaga até a parada anterior de quatro espaços. */
+/** In the middle of the indentation, deletes back to the previous four-space stop. */
 function backspace(area, ev) {
-  if (!semSelecao(area)) return;
-  const linha = linhaAteOCursor(area);
-  if (!/^ +$/.test(linha)) return;
-  const apagar = linha.length % 4 || 4;
-  if (apagar === 1) return;
+  if (!withoutSelection(area)) return;
+  const line = lineUpToCursor(area);
+  if (!/^ +$/.test(line)) return;
+  const erase = line.length % 4 || 4;
+  if (erase === 1) return;
   ev.preventDefault();
-  area.setSelectionRange(area.selectionStart - apagar, area.selectionStart);
-  inserir(area, '');
+  area.setSelectionRange(area.selectionStart - erase, area.selectionStart);
+  insert(area, '');
 }
 
-/** Esc seguido de Tab deixa o foco sair do editor: sem isso, quem usa só o teclado ficaria preso nele. */
-function ligarTeclado(area) {
-  let sairComTab = false;
+/** Esc followed by Tab lets focus leave the editor: without this, keyboard-only users would be trapped in it. */
+function wireKeyboard(area) {
+  let leaveWithTab = false;
   area.addEventListener('keydown', ev => {
     if (ev.isComposing) return;
-    const escapou = sairComTab;
-    sairComTab = ev.key === 'Escape';
+    const leaked = leaveWithTab;
+    leaveWithTab = ev.key === 'Escape';
     if (ev.key === 'Tab' && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
-      if (!escapou) tab(area, ev);
+      if (!leaked) tab(area, ev);
     } else if (ev.key === 'Enter') enter(area, ev);
     else if (ev.key === 'Backspace') backspace(area, ev);
   });
@@ -126,54 +126,54 @@ function ligarTeclado(area) {
 // ---------- editor ----------
 
 /**
- * @param {{codigo?: string, rotulo?: string, minLinhas?: number, aoMudar?: (codigo:string)=>void}} op
+ * @param {{code?: string, label?: string, minLines?: number, onChange?: (code:string)=>void}} opts
  */
-export function criarEditor(op = {}) {
-  const { raiz, numeros, marca, area } = criarElementos(op.rotulo);
-  const minLinhas = op.minLinhas || 3;
+export function createEditor(opts = {}) {
+  const { root, numbers, mark, area } = createElements(opts.label);
+  const minLines = opts.minLines || 3;
 
-  function atualizar() {
-    const linhas = area.value.split('\n').length;
-    numeros.textContent = Array.from({ length: linhas }, (_, i) => `${i + 1}\n`).join('');
-    area.rows = Math.max(minLinhas, Math.min(linhas, MAX_LINHAS_VISIVEIS));
-    numeros.scrollTop = area.scrollTop;
+  function refresh() {
+    const lines = area.value.split('\n').length;
+    numbers.textContent = Array.from({ length: lines }, (_, i) => `${i + 1}\n`).join('');
+    area.rows = Math.max(minLines, Math.min(lines, MAX_VISIBLE_LINES));
+    numbers.scrollTop = area.scrollTop;
   }
 
-  ligarTeclado(area);
+  wireKeyboard(area);
   area.addEventListener('input', () => {
-    marca.hidden = true;
-    atualizar();
-    if (op.aoMudar) op.aoMudar(area.value);
+    mark.hidden = true;
+    refresh();
+    if (opts.onChange) opts.onChange(area.value);
   });
   area.addEventListener('scroll', () => {
-    numeros.scrollTop = area.scrollTop;
-    marca.hidden = true;
+    numbers.scrollTop = area.scrollTop;
+    mark.hidden = true;
   });
 
-  area.value = op.codigo || '';
-  atualizar();
+  area.value = opts.code || '';
+  refresh();
 
   return {
-    el: raiz,
+    el: root,
     area,
-    get valor() {
+    get value() {
       return area.value;
     },
-    set valor(v) {
+    set value(v) {
       area.value = String(v ?? '');
-      marca.hidden = true;
-      atualizar();
+      mark.hidden = true;
+      refresh();
     },
-    focar() {
+    focus() {
       area.focus();
     },
-    /** Destaca a linha do erro (1 = primeira). */
-    marcarLinha(n) {
-      const posicao = posicaoDaLinha(area, n);
-      marca.hidden = !posicao;
-      if (!posicao) return;
-      marca.style.top = `${posicao.y}px`;
-      marca.style.height = `${posicao.altura}px`;
+    /** Highlights the error line (1 = first). */
+    markLine(n) {
+      const position = linePosition(area, n);
+      mark.hidden = !position;
+      if (!position) return;
+      mark.style.top = `${position.y}px`;
+      mark.style.height = `${position.height}px`;
     },
   };
 }

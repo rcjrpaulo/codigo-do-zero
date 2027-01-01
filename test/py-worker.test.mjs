@@ -1,156 +1,160 @@
-// O Web Worker do Python, carregado no Node com `self` e Pyodide de mentira.
+// The Python Web Worker, loaded in Node with a fake `self` and a fake Pyodide.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { TMP } from './apoio/mini-site.mjs';
+import { TMP } from './support/mini-site.mjs';
 
-const pasta = join(TMP, 'pyodide-falso');
-mkdirSync(pasta, { recursive: true });
-writeFileSync(join(pasta, 'pyodide.mjs'), 'export const loadPyodide = (op) => globalThis.pyodideFalso(op);\n');
-after(() => rmSync(pasta, { recursive: true, force: true }));
-const CONFIG = { pyodide: `${pathToFileURL(pasta).href}/`, harness: 'https://site.example/harness.py' };
+const dir = join(TMP, 'fake-pyodide');
+mkdirSync(dir, { recursive: true });
+writeFileSync(join(dir, 'pyodide.mjs'), 'export const loadPyodide = (op) => globalThis.fakePyodide(op);\n');
+after(() => rmSync(dir, { recursive: true, force: true }));
+const CONFIG = { pyodide: `${pathToFileURL(dir).href}/`, harness: 'https://site.example/harness.py' };
 
 let n = 0;
-/** Sobe um worker novo. `executar` faz o papel de executar_json do harness. */
-async function subir({ executar = () => '{}', respostaDoHarness = { ok: true, text: async () => 'HARNESS' } } = {}) {
-  const mensagens = [];
-  const rodados = [];
-  const prototipo = {
-    fetch: () => 'rede',
+/** Starts a new worker. `execute` plays the part of the harness execute_json. */
+async function startWorker({ execute = () => '{}', harnessResponse = { ok: true, text: async () => 'HARNESS' } } = {}) {
+  const messages = [];
+  const ran = [];
+  const proto = {
+    fetch: () => 'network',
     WebSocket: class {},
     get indexedDB() {
-      return 'banco';
+      return 'database';
     },
   };
-  const self = Object.assign(Object.create(prototipo), {
-    postMessage: m => mensagens.push(structuredClone(m)),
+  const self = Object.assign(Object.create(proto), {
+    postMessage: m => messages.push(structuredClone(m)),
     importScripts: () => {},
   });
-  Object.defineProperty(self, 'caches', { value: 'preso', configurable: false });
+  Object.defineProperty(self, 'caches', { value: 'locked', configurable: false });
   globalThis.self = self;
   globalThis.fetch = async url => {
     assert.equal(url, CONFIG.harness);
-    return respostaDoHarness;
+    return harnessResponse;
   };
-  globalThis.pyodideFalso = async ({ indexURL }) => {
+  globalThis.fakePyodide = async ({ indexURL }) => {
     assert.equal(indexURL, CONFIG.pyodide);
-    return { runPython: c => rodados.push(c), globals: { get: nome => (nome === 'executar_json' ? executar : null) } };
+    return { runPython: c => ran.push(c), globals: { get: name => (name === 'execute_json' ? execute : null) } };
   };
   n += 1;
   await import(`../src/js/py-worker.js?worker=${n}`);
-  return { self, mensagens, rodados, enviar: data => self.onmessage({ data: { config: CONFIG, ...data } }) };
+  return { self, messages, ran, send: data => self.onmessage({ data: { config: CONFIG, ...data } }) };
 }
 
-test('rodar: carrega o Python uma vez, junta a saída em lotes e devolve o resultado', async () => {
-  const pedidos = [];
-  const w = await subir({
-    executar: (pedido, emitir) => {
-      pedidos.push(JSON.parse(pedido));
-      emitir('saida', 'a');
-      emitir('saida', 'b');
-      emitir('aviso', 'c');
-      return '{"saida":"ab"}';
+test('run: loads Python once, joins the output in batches and returns the result', async () => {
+  const requests = [];
+  const w = await startWorker({
+    execute: (request, emit) => {
+      requests.push(JSON.parse(request));
+      emit('output', 'a');
+      emit('output', 'b');
+      emit('stderr', 'c');
+      return '{"output":"ab"}';
     },
   });
-  await w.enviar({ tipo: 'rodar', id: 7, pedido: { codigo: 'x' } });
-  assert.deepEqual(w.rodados, ['HARNESS']);
-  assert.deepEqual(w.mensagens, [
-    { tipo: 'carregando' },
-    { tipo: 'pronto' },
-    { tipo: 'inicio', id: 7, indice: 0 },
+  await w.send({ type: 'run', id: 7, request: { code: 'x' } });
+  assert.deepEqual(w.ran, ['HARNESS']);
+  assert.deepEqual(w.messages, [
+    { type: 'loading' },
+    { type: 'ready' },
+    { type: 'start', id: 7, index: 0 },
     {
-      tipo: 'eventos',
+      type: 'events',
       id: 7,
-      eventos: [
-        ['saida', 'ab'],
-        ['aviso', 'c'],
+      events: [
+        ['output', 'ab'],
+        ['stderr', 'c'],
       ],
     },
-    { tipo: 'fim', id: 7, resultado: { saida: 'ab' } },
+    { type: 'end', id: 7, result: { output: 'ab' } },
   ]);
-  w.mensagens.length = 0;
-  await w.enviar({ tipo: 'rodar', id: 8, pedido: { codigo: 'y' } });
-  assert.equal(w.mensagens[0].tipo, 'inicio', 'não carrega de novo');
+  w.messages.length = 0;
+  await w.send({ type: 'run', id: 8, request: { code: 'y' } });
+  assert.equal(w.messages[0].type, 'start', 'does not load again');
   assert.deepEqual(
-    pedidos.map(p => p.codigo),
+    requests.map(p => p.code),
     ['x', 'y']
   );
 });
 
-test('saída longa sai em mais de um lote, sem perder texto; programa mudo não manda lote vazio', async () => {
-  const w = await subir({
-    executar: (_, emitir) => {
-      for (let i = 0; i < 3; i += 1) emitir('saida', 'x'.repeat(3000));
+test('long output goes out in more than one batch, without losing text; a silent program sends no empty batch', async () => {
+  const w = await startWorker({
+    execute: (_, emit) => {
+      for (let i = 0; i < 3; i += 1) emit('output', 'x'.repeat(3000));
       return '{}';
     },
   });
-  await w.enviar({ tipo: 'rodar', id: 1, pedido: {} });
-  const lotes = w.mensagens.filter(m => m.tipo === 'eventos');
+  await w.send({ type: 'run', id: 1, request: {} });
+  const batches = w.messages.filter(m => m.type === 'events');
   assert.deepEqual(
-    lotes.map(l => l.eventos[0][1].length),
+    batches.map(l => l.events[0][1].length),
     [6000, 3000]
   );
-  const mudo = await subir();
-  await mudo.enviar({ tipo: 'rodar', id: 1, pedido: {} });
+  const silent = await startWorker();
+  await silent.send({ type: 'run', id: 1, request: {} });
   assert.equal(
-    mudo.mensagens.some(m => m.tipo === 'eventos'),
+    silent.messages.some(m => m.type === 'events'),
     false
   );
 });
 
-test('testar: um resultado por teste, na ordem', async () => {
-  const w = await subir({ executar: p => JSON.stringify({ saida: JSON.parse(p).codigo }) });
-  await w.enviar({ tipo: 'testar', id: 3, pedidos: [{ codigo: 'um' }, { codigo: 'dois' }] });
-  assert.deepEqual(w.mensagens.slice(2), [
-    { tipo: 'inicio', id: 3, indice: 0 },
-    { tipo: 'teste', id: 3, indice: 0, resultado: { saida: 'um' } },
-    { tipo: 'inicio', id: 3, indice: 1 },
-    { tipo: 'teste', id: 3, indice: 1, resultado: { saida: 'dois' } },
-    { tipo: 'fim', id: 3 },
+test('test: one result per test, in order', async () => {
+  const w = await startWorker({ execute: p => JSON.stringify({ output: JSON.parse(p).code }) });
+  await w.send({ type: 'test', id: 3, requests: [{ code: 'um' }, { code: 'dois' }] });
+  assert.deepEqual(w.messages.slice(2), [
+    { type: 'start', id: 3, index: 0 },
+    { type: 'testCase', id: 3, index: 0, result: { output: 'um' } },
+    { type: 'start', id: 3, index: 1 },
+    { type: 'testCase', id: 3, index: 1, result: { output: 'dois' } },
+    { type: 'end', id: 3 },
   ]);
-  const antes = w.mensagens.length;
-  await w.enviar({ tipo: 'inventado', id: 4 });
-  assert.equal(w.mensagens.length, antes, 'pedido desconhecido é ignorado');
+  const before = w.messages.length;
+  await w.send({ type: 'invented', id: 4 });
+  assert.equal(w.messages.length, before, 'an unknown request is ignored');
 });
 
-test('depois de carregar, o código do aluno fica sem rede nem armazenamento', async () => {
-  const w = await subir();
-  assert.equal(w.self.fetch(), 'rede');
-  await w.enviar({ tipo: 'rodar', id: 1, pedido: {} });
-  for (const nome of ['fetch', 'WebSocket', 'indexedDB', 'importScripts']) assert.equal(w.self[nome], undefined, nome);
+test('after loading, the student code has neither network nor storage', async () => {
+  const w = await startWorker();
+  assert.equal(w.self.fetch(), 'network');
+  await w.send({ type: 'run', id: 1, request: {} });
+  for (const name of ['fetch', 'WebSocket', 'indexedDB', 'importScripts']) assert.equal(w.self[name], undefined, name);
   assert.throws(
     () => {
       'use strict';
       w.self.fetch = () => {};
     },
     TypeError,
-    'não dá para colocar de volta'
+    'it cannot be put back'
   );
-  assert.equal(w.self.caches, 'preso', 'propriedade que o navegador não deixa trocar não derruba o worker');
+  assert.equal(
+    w.self.caches,
+    'locked',
+    'a property that the browser does not let us replace does not take the worker down'
+  );
 });
 
-test('falhas viram mensagem curta: harness fora do ar, erro do Python e exceção que não é Error', async () => {
-  const semHarness = await subir({ respostaDoHarness: { ok: false } });
-  await semHarness.enviar({ tipo: 'rodar', id: 1, pedido: {} });
-  assert.deepEqual(semHarness.mensagens.at(-1), {
-    tipo: 'falha',
+test('failures become a short message: harness unavailable, Python error and an exception that is not an Error', async () => {
+  const withoutHarness = await startWorker({ harnessResponse: { ok: false } });
+  await withoutHarness.send({ type: 'run', id: 1, request: {} });
+  assert.deepEqual(withoutHarness.messages.at(-1), {
+    type: 'failure',
     id: 1,
-    mensagem: 'não foi possível baixar o harness',
+    message: 'could not download the harness',
   });
-  const longo = await subir({
-    executar: () => {
+  const long = await startWorker({
+    execute: () => {
       throw new Error('e'.repeat(900));
     },
   });
-  await longo.enviar({ tipo: 'rodar', id: 2, pedido: {} });
-  assert.equal(longo.mensagens.at(-1).mensagem.length, 300);
-  const texto = await subir({
-    executar: () => {
-      throw 'só texto';
+  await long.send({ type: 'run', id: 2, request: {} });
+  assert.equal(long.messages.at(-1).message.length, 300);
+  const text = await startWorker({
+    execute: () => {
+      throw 'just text';
     },
   });
-  await texto.enviar({ tipo: 'testar', id: 3, pedidos: [{}] });
-  assert.deepEqual(texto.mensagens.at(-1), { tipo: 'falha', id: 3, mensagem: 'só texto' });
+  await text.send({ type: 'test', id: 3, requests: [{}] });
+  assert.deepEqual(text.messages.at(-1), { type: 'failure', id: 3, message: 'just text' });
 });

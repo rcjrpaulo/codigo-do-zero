@@ -1,0 +1,76 @@
+// What the site publishes besides the pages: icons, manifest, robots, sitemap, headers and security.txt.
+import { esc } from '../../src/js/core/escape.js';
+import { buildHeaders } from './csp.mjs';
+import { icon, ogImage } from './png.mjs';
+
+const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1b1a2e"/><path d="M19 16h-9v32h9v-5h-4V21h4zM45 16h9v32h-9v-5h4V21h-4z" fill="#ffbe2e"/><path d="M27 18h10v4h4v20h-4v4H27v-4h-4V22h4zm1 5v18h8V23z" fill="#faf7f0" fill-rule="evenodd"/><path d="M29 36l5-9v4l-5 9z" fill="#faf7f0"/></svg>\n`;
+
+/** .ico file with a PNG image inside: 6-byte header, one 16-byte entry and the image. */
+function buildIco(png32) {
+  const ico = Buffer.alloc(22);
+  ico.writeUInt16LE(0, 0);
+  ico.writeUInt16LE(1, 2);
+  ico.writeUInt16LE(1, 4);
+  ico[6] = 32;
+  ico[7] = 32;
+  ico[8] = 0;
+  ico[9] = 0;
+  ico.writeUInt16LE(1, 10);
+  ico.writeUInt16LE(24, 12);
+  ico.writeUInt32LE(png32.length, 14);
+  ico.writeUInt32LE(22, 18);
+  return Buffer.concat([ico, png32]);
+}
+
+const buildManifest = config =>
+  JSON.stringify(
+    {
+      name: `${config.name}: curso de Python grátis`,
+      short_name: config.name,
+      description: 'Curso gratuito e interativo de Python em português.',
+      lang: 'pt-BR',
+      dir: 'ltr',
+      start_url: `${config.basePath}/`,
+      scope: `${config.basePath}/`,
+      display: 'standalone',
+      background_color: '#1b1a2e',
+      theme_color: '#1b1a2e',
+      icons: [
+        { src: `${config.basePath}/icone-192.png`, sizes: '192x192', type: 'image/png' },
+        { src: `${config.basePath}/icone-512.png`, sizes: '512x512', type: 'image/png' },
+        { src: `${config.basePath}/icone-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ],
+    },
+    null,
+    2
+  );
+
+const buildSitemap = (pages, abs) =>
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages
+    .filter(p => !p.noindex)
+    .map(p => `<url><loc>${esc(abs(p.path))}</loc>${p.lastmod ? `<lastmod>${esc(p.lastmod)}</lastmod>` : ''}</url>`)
+    .join('\n')}\n</urlset>\n`;
+
+function buildSecurityTxt(config, abs) {
+  const expires = new Date(Date.now() + 330 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  return `Contact: mailto:${config.contactEmail}\nExpires: ${expires}T00:00:00.000Z\nPreferred-Languages: pt-BR, en\nCanonical: ${abs('/.well-known/security.txt')}\nPolicy: ${abs('/privacidade/')}\n`;
+}
+
+/** @returns {Array<[string, string|Buffer]>} [path, content] pairs */
+export function supportFiles(config, pages, abs) {
+  const files = [
+    ['og.png', ogImage('CÓDIGO DO ZERO', 'OLÁ, MUNDO!', 'CURSO DE PYTHON GRÁTIS, DIRETO NO NAVEGADOR')],
+    ['favicon.ico', buildIco(icon(32))],
+    ['icone-180.png', icon(180)],
+    ['icone-192.png', icon(192)],
+    ['icone-512.png', icon(512)],
+    ['favicon.svg', FAVICON_SVG],
+    ['manifest.webmanifest', buildManifest(config)],
+    ['robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${abs('/sitemap.xml')}\n`],
+    ['sitemap.xml', buildSitemap(pages, abs)],
+    ['_headers', buildHeaders(config)],
+    ['.nojekyll', ''],
+  ];
+  if (config.contactEmail) files.push(['.well-known/security.txt', buildSecurityTxt(config, abs)]);
+  return files;
+}

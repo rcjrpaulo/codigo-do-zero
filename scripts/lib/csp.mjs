@@ -1,5 +1,5 @@
-// Monta a Content-Security-Policy a partir do config.
-// Padrão: tudo só da própria origem. Domínios do Google só entram quando AdSense/GA4 estão configurados.
+// Builds the Content-Security-Policy from the config.
+// Default: everything from our own origin only. Google domains only get in when AdSense/GA4 are configured.
 
 const GOOGLE_ADS = {
   script: [
@@ -34,55 +34,55 @@ const GOOGLE_GA = {
 };
 
 /**
- * @param config  config já conferido
- * @param op { python: boolean (a página roda WebAssembly), cabecalho: boolean (inclui diretivas que não valem em <meta>) }
+ * @param config  already validated config
+ * @param opts { python: boolean (the page runs WebAssembly), header: boolean (includes directives that do not work in <meta>) }
  */
-export function montarCsp(config, op = {}) {
+export function buildCsp(config, opts = {}) {
   const script = ["'self'"];
-  // O Pyodide é WebAssembly. 'wasm-unsafe-eval' libera SÓ a compilação de WebAssembly;
-  // eval() e new Function() de JavaScript continuam proibidos (não há 'unsafe-eval').
-  if (op.python) script.push("'wasm-unsafe-eval'");
+  // Pyodide is WebAssembly. 'wasm-unsafe-eval' allows ONLY the compilation of WebAssembly;
+  // JavaScript's eval() and new Function() remain forbidden (there is no 'unsafe-eval').
+  if (opts.python) script.push("'wasm-unsafe-eval'");
   const style = ["'self'"];
   const img = ["'self'", 'data:'];
   const connect = ["'self'"];
   const frame = [];
-  if (config.temAnuncios) {
+  if (config.hasAds) {
     script.push(...GOOGLE_ADS.script);
     frame.push(...GOOGLE_ADS.frame);
     connect.push(...GOOGLE_ADS.connect);
     img.push(...GOOGLE_ADS.img);
-    style.push("'unsafe-inline'"); // o AdSense injeta estilos em linha nos blocos de anúncio
+    style.push("'unsafe-inline'"); // AdSense injects inline styles into the ad units
   }
-  if (config.temEstatisticas) {
+  if (config.hasAnalytics) {
     script.push(...GOOGLE_GA.script);
     connect.push(...GOOGLE_GA.connect);
     img.push(...GOOGLE_GA.img);
   }
-  const unico = l => [...new Set(l)].join(' ');
-  const diretivas = [
+  const unique = l => [...new Set(l)].join(' ');
+  const directives = [
     "default-src 'self'",
-    `script-src ${unico(script)}`,
-    `style-src ${unico(style)}`,
-    `img-src ${unico(img)}`,
+    `script-src ${unique(script)}`,
+    `style-src ${unique(style)}`,
+    `img-src ${unique(img)}`,
     "font-src 'self'",
-    `connect-src ${unico(connect)}`,
+    `connect-src ${unique(connect)}`,
     "worker-src 'self'",
     "manifest-src 'self'",
-    `frame-src ${frame.length ? unico(frame) : "'none'"}`,
+    `frame-src ${frame.length ? unique(frame) : "'none'"}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
   ];
-  if (op.cabecalho) diretivas.push("frame-ancestors 'none'");
-  return diretivas.join('; ');
+  if (opts.header) directives.push("frame-ancestors 'none'");
+  return directives.join('; ');
 }
 
-/** Conteúdo de dist/_headers (Cloudflare Pages / Netlify). */
-export function montarHeaders(config) {
+/** Content of dist/_headers (Cloudflare Pages / Netlify). */
+export function buildHeaders(config) {
   const base = config.basePath || '';
   return [
     `${base}/*`,
-    `  Content-Security-Policy: ${montarCsp(config, { python: true, cabecalho: true })}`,
+    `  Content-Security-Policy: ${buildCsp(config, { python: true, header: true })}`,
     '  X-Content-Type-Options: nosniff',
     '  X-Frame-Options: DENY',
     '  Referrer-Policy: strict-origin-when-cross-origin',

@@ -1,41 +1,41 @@
-// Ponto de entrada de todas as páginas. Carrega cada parte só onde ela é usada.
-// Este site não registra service worker.
-const raiz = document.documentElement;
-raiz.classList.add('js');
+// Entry point of every page. Loads each part only where it is used.
+// This site does not register a service worker.
+const root = document.documentElement;
+root.classList.add('js');
 
-const tem = seletor => document.querySelector(seletor) !== null;
-const falhou = e => console.error(e);
+const has = selector => document.querySelector(selector) !== null;
+const failed = e => console.error(e);
 
-if (tem('[data-lab]')) import('./laboratorio.js').then(m => m.iniciar()).catch(falhou);
-if (tem('[data-quiz]')) import('./quiz.js').then(m => m.iniciar()).catch(falhou);
-if (tem('article[data-aula], [data-pagina-mapa], [data-continuar-href], [data-extra], [data-extra-estado]'))
-  import('./trilha.js').then(m => m.iniciar()).catch(falhou);
-if (tem('[data-pagina-progresso], [data-apagar-dados]'))
-  import('./dados.js')
+if (has('[data-lab]')) import('./lab.js').then(m => m.init()).catch(failed);
+if (has('[data-quiz]')) import('./quiz.js').then(m => m.init()).catch(failed);
+if (has('article[data-lesson], [data-map-page], [data-continue-href], [data-extra], [data-extra-state]'))
+  import('./progress-ui.js').then(m => m.init()).catch(failed);
+if (has('[data-progress-page], [data-erase-data]'))
+  import('./my-data.js')
     .then(m => {
-      m.iniciarApagar();
-      m.iniciarProgresso();
+      m.initErase();
+      m.initProgress();
     })
-    .catch(falhou);
-if (tem('[data-pagina-certificado]')) import('./certificado.js').then(m => m.iniciar()).catch(falhou);
-if (raiz.dataset.ads || raiz.dataset.ga) import('./consentimento.js').then(m => m.iniciar()).catch(falhou);
+    .catch(failed);
+if (has('[data-certificate-page]')) import('./certificate.js').then(m => m.init()).catch(failed);
+if (root.dataset.ads || root.dataset.ga) import('./consent.js').then(m => m.init()).catch(failed);
 
-// Botão "Copiar" (chave Pix).
-for (const botao of document.querySelectorAll('[data-copiar]')) {
-  botao.addEventListener('click', async () => {
-    const alvo = document.querySelector(botao.dataset.copiar);
-    const aviso = botao.parentElement.querySelector('.copiado');
-    if (!alvo) return;
+// Copy button (Pix key; Pix is the Brazilian instant payment system).
+for (const button of document.querySelectorAll('[data-copy]')) {
+  button.addEventListener('click', async () => {
+    const target = document.querySelector(button.dataset.copy);
+    const notice = button.parentElement.querySelector('.copied');
+    if (!target) return;
     try {
-      await navigator.clipboard.writeText(alvo.textContent);
-      if (aviso) aviso.textContent = 'Copiado.';
+      await navigator.clipboard.writeText(target.textContent);
+      if (notice) notice.textContent = 'Copiado.';
     } catch {
-      if (aviso) aviso.textContent = 'Selecione e copie a chave manualmente.';
+      if (notice) notice.textContent = 'Selecione e copie a chave manualmente.';
     }
   });
 }
 
-// Tabelas e blocos roláveis só precisam de foco por teclado quando realmente rolam.
-for (const bloco of document.querySelectorAll('.tabela-rolavel')) {
-  if (bloco.scrollWidth <= bloco.clientWidth) bloco.removeAttribute('tabindex');
+// Scrollable tables and blocks only need keyboard focus when they actually scroll.
+for (const block of document.querySelectorAll('.scrollable-table')) {
+  if (block.scrollWidth <= block.clientWidth) block.removeAttribute('tabindex');
 }

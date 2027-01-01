@@ -2,18 +2,18 @@
   "name": "codigo-do-zero",
   "version": "1.0.0",
   "private": true,
-  "description": "Código do Zero: curso gratuito e interativo de Python em português, que roda no navegador.",
+  "description": "Código do Zero: free, interactive Python course in Portuguese that runs in the browser.",
   "type": "module",
   "engines": {
     "node": ">=22.22.1"
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "validar": "node scripts/validar.mjs",
+    "validate": "node scripts/validate.mjs",
     "test": "node --test --test-concurrency=3 \"test/*.test.mjs\"",
     "check": "node scripts/check.mjs",
     "e2e": "node scripts/e2e.mjs",
-    "servir": "node scripts/servir.mjs",
+    "serve": "node scripts/serve.mjs",
     "coverage": "c8 --check-coverage --lines 99 --statements 99 --functions 99 --branches 99 npm test",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

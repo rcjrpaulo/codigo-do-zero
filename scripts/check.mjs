@@ -1,43 +1,43 @@
 #!/usr/bin/env node
-// npm run check  ->  confere o site gerado em dist/ sem precisar de servidor:
-// links internos e âncoras, recursos externos, CSP, metadados de SEO, JSON-LD, sitemap e segurança básica do HTML.
+// npm run check  ->  checks the site generated in dist/ without needing a server:
+// internal links and anchors, external resources, CSP, SEO metadata, JSON-LD, sitemap and basic HTML security.
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { lerConfig } from './lib/config.mjs';
+import { readConfig } from './lib/config.mjs';
 
-const RAIZ = fileURLToPath(new URL('../', import.meta.url));
-const config = lerConfig(process.env.SITE_CONFIG || join(RAIZ, 'site.config.json'));
-const DIST = join(RAIZ, process.env.SAIDA || 'dist');
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const config = readConfig(process.env.SITE_CONFIG || join(ROOT, 'site.config.json'));
+const DIST = join(ROOT, process.env.OUTPUT || 'dist');
 const base = config.basePath;
-const erros = [];
-const erro = (pagina, msg) => erros.push(`${pagina}: ${msg}`);
+const errors = [];
+const error = (page, msg) => errors.push(`${page}: ${msg}`);
 
 if (!existsSync(DIST)) {
-  console.error('dist/ não existe. Rode "npm run build" antes.');
+  console.error('dist/ does not exist. Run "npm run build" first.');
   process.exit(1);
 }
 
-function listar(pasta, prefixo = '') {
-  return readdirSync(pasta).flatMap(nome => {
-    const c = join(pasta, nome);
-    return statSync(c).isDirectory() ? listar(c, `${prefixo}${nome}/`) : [`${prefixo}${nome}`];
+function listFiles(dir, prefix = '') {
+  return readdirSync(dir).flatMap(name => {
+    const c = join(dir, name);
+    return statSync(c).isDirectory() ? listFiles(c, `${prefix}${name}/`) : [`${prefix}${name}`];
   });
 }
-const arquivos = new Set(listar(DIST));
-const paginas = [...arquivos].filter(f => f.endsWith('.html') && !f.startsWith('assets/'));
-const html = new Map(paginas.map(f => [f, readFileSync(join(DIST, f), 'utf8')]));
+const files = new Set(listFiles(DIST));
+const pages = [...files].filter(f => f.endsWith('.html') && !f.startsWith('assets/'));
+const html = new Map(pages.map(f => [f, readFileSync(join(DIST, f), 'utf8')]));
 const ids = new Map([...html].map(([f, h]) => [f, new Set([...h.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]))]));
 
-/** Converte uma URL interna (com basePath) no arquivo de dist/ correspondente. */
-function arquivoDe(caminho) {
-  let rel = caminho.slice(base.length).replace(/^\//, '');
+/** Converts an internal URL (with basePath) into the matching file in dist/. */
+function fileFor(path) {
+  let rel = path.slice(base.length).replace(/^\//, '');
   if (rel === '' || rel.endsWith('/')) rel += 'index.html';
-  if (arquivos.has(rel)) return rel;
-  if (arquivos.has(`${rel}/index.html`)) return `${rel}/index.html`;
+  if (files.has(rel)) return rel;
+  if (files.has(`${rel}/index.html`)) return `${rel}/index.html`;
   return null;
 }
-const decodificar = s =>
+const decode = s =>
   s
     .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
@@ -46,131 +46,134 @@ const decodificar = s =>
     .replace(/&gt;/g, '>');
 
 let links = 0;
-let externos = 0;
-const titulos = new Map();
-const descricoes = new Map();
+let external = 0;
+const titles = new Map();
+const descriptions = new Map();
 
-function conferirCanonica(pagina, h) {
+function checkCanonical(page, h) {
   if (/<meta name="robots" content="noindex">/.test(h)) return;
-  const canonica = /<link rel="canonical" href="([^"]+)">/.exec(h)?.[1];
-  const esperada = `${config.baseUrl}/${pagina.replace(/index\.html$/, '')}`;
-  if (canonica !== esperada) erro(pagina, `canonical "${canonica}" diferente de "${esperada}"`);
+  const canonical = /<link rel="canonical" href="([^"]+)">/.exec(h)?.[1];
+  const expected = `${config.baseUrl}/${page.replace(/index\.html$/, '')}`;
+  if (canonical !== expected) error(page, `canonical "${canonical}" different from "${expected}"`);
 }
 
-function conferirReferrer(pagina, h) {
+function checkReferrer(page, h) {
   if (!h.includes('<meta name="referrer" content="strict-origin-when-cross-origin">'))
-    erro(pagina, 'falta meta referrer');
+    error(page, 'missing meta referrer');
 }
 
-function conferirMetadados(pagina, h) {
-  if (!/^<!doctype html>\s*<html lang="pt-BR"/i.test(h)) erro(pagina, 'falta <!doctype html><html lang="pt-BR">');
-  const titulo = /<title>([^<]+)<\/title>/.exec(h)?.[1];
-  const descricao = /<meta name="description" content="([^"]+)">/.exec(h)?.[1];
-  if (!titulo) erro(pagina, 'sem <title>');
-  if (!descricao) erro(pagina, 'sem meta description');
-  if (titulo && titulos.has(titulo)) erro(pagina, `título repetido (também em ${titulos.get(titulo)})`);
-  if (descricao && descricoes.has(descricao))
-    erro(pagina, `descrição repetida (também em ${descricoes.get(descricao)})`);
-  titulos.set(titulo, pagina);
-  descricoes.set(descricao, pagina);
-  conferirCanonica(pagina, h);
+function checkMetadata(page, h) {
+  if (!/^<!doctype html>\s*<html lang="pt-BR"/i.test(h)) error(page, 'missing <!doctype html><html lang="pt-BR">');
+  const title = /<title>([^<]+)<\/title>/.exec(h)?.[1];
+  const description = /<meta name="description" content="([^"]+)">/.exec(h)?.[1];
+  if (!title) error(page, 'no <title>');
+  if (!description) error(page, 'no meta description');
+  if (title && titles.has(title)) error(page, `repeated title (also in ${titles.get(title)})`);
+  if (description && descriptions.has(description))
+    error(page, `repeated description (also in ${descriptions.get(description)})`);
+  titles.set(title, page);
+  descriptions.set(description, page);
+  checkCanonical(page, h);
   for (const meta of ['og:title', 'og:description', 'og:image', 'og:url', 'twitter:card']) {
-    if (!new RegExp(`<meta (?:property|name)="${meta}" content="[^"]+">`).test(h)) erro(pagina, `falta ${meta}`);
+    if (!new RegExp(`<meta (?:property|name)="${meta}" content="[^"]+">`).test(h)) error(page, `missing ${meta}`);
   }
-  if (!h.includes('<meta name="viewport"')) erro(pagina, 'falta viewport');
-  conferirReferrer(pagina, h);
-  if ((h.match(/<h1[\s>]/g) || []).length !== 1) erro(pagina, 'precisa ter exatamente um <h1>');
+  if (!h.includes('<meta name="viewport"')) error(page, 'missing viewport');
+  checkReferrer(page, h);
+  if ((h.match(/<h1[\s>]/g) || []).length !== 1) error(page, 'must have exactly one <h1>');
 }
 
-function conferirCsp(pagina, h) {
+function checkCsp(page, h) {
   const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(h)?.[1];
   if (!csp) {
-    erro(pagina, 'sem Content-Security-Policy');
+    error(page, 'no Content-Security-Policy');
     return;
   }
-  const c = decodificar(csp);
-  const diretiva = nome =>
+  const c = decode(csp);
+  const directive = name =>
     c
       .split(';')
       .map(d => d.trim())
-      .find(d => d.startsWith(`${nome} `)) || '';
-  for (const exigida of ["default-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'"])
-    if (!c.includes(exigida)) erro(pagina, `CSP sem ${exigida}`);
-  const script = diretiva('script-src');
+      .find(d => d.startsWith(`${name} `)) || '';
+  for (const required of ["default-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'"])
+    if (!c.includes(required)) error(page, `CSP without ${required}`);
+  const script = directive('script-src');
   if (/'unsafe-inline'|'unsafe-eval'|\sdata:|\sblob:|\*(\s|$)/.test(script.replace("'wasm-unsafe-eval'", '')))
-    erro(pagina, `script-src permissivo demais: ${script}`);
-  const usaPython = /data-lab="/.test(h);
-  if (script.includes("'wasm-unsafe-eval'") !== usaPython)
-    erro(pagina, `'wasm-unsafe-eval' ${usaPython ? 'faltando em página com Python' : 'presente em página sem Python'}`);
-  if (!config.temConsentimento && /https?:/.test(c))
-    erro(pagina, 'CSP libera domínio externo sem AdSense/GA4 configurado');
-  if (!config.temAnuncios && diretiva('style-src').includes("'unsafe-inline'"))
-    erro(pagina, "style-src com 'unsafe-inline'");
+    error(page, `script-src too permissive: ${script}`);
+  const usesPython = /data-lab="/.test(h);
+  if (script.includes("'wasm-unsafe-eval'") !== usesPython)
+    error(
+      page,
+      `'wasm-unsafe-eval' ${usesPython ? 'missing on a page with Python' : 'present on a page without Python'}`
+    );
+  if (!config.hasConsent && /https?:/.test(c))
+    error(page, 'CSP allows an external domain without AdSense/GA4 configured');
+  if (!config.hasAds && directive('style-src').includes("'unsafe-inline'"))
+    error(page, "style-src with 'unsafe-inline'");
 }
 
-function conferirSeguranca(pagina, h) {
+function checkSecurity(page, h) {
   for (const m of h.matchAll(/<script\b([^>]*)>/g)) {
     const attrs = m[1];
     if (/\ssrc=/.test(attrs)) continue;
-    if (!/type="application\/(ld\+)?json"/.test(attrs)) erro(pagina, `script em linha não permitido: <script${attrs}>`);
+    if (!/type="application\/(ld\+)?json"/.test(attrs)) error(page, `inline script not allowed: <script${attrs}>`);
   }
-  if (/\sstyle="/.test(h)) erro(pagina, 'atributo style em linha (a CSP bloqueia)');
-  if (/<style[\s>]/.test(h)) erro(pagina, '<style> em linha (a CSP bloqueia)');
-  if (/<[a-z][^>]*\son[a-z]+="/i.test(h)) erro(pagina, 'manipulador de evento em linha (onclick etc.)');
-  if (/(href|src)="\s*(javascript|data|vbscript):/i.test(h)) erro(pagina, 'URL com esquema perigoso');
+  if (/\sstyle="/.test(h)) error(page, 'inline style attribute (the CSP blocks it)');
+  if (/<style[\s>]/.test(h)) error(page, 'inline <style> (the CSP blocks it)');
+  if (/<[a-z][^>]*\son[a-z]+="/i.test(h)) error(page, 'inline event handler (onclick etc.)');
+  if (/(href|src)="\s*(javascript|data|vbscript):/i.test(h)) error(page, 'URL with a dangerous scheme');
   for (const m of h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
     try {
       JSON.parse(m[1]);
     } catch {
-      erro(pagina, 'JSON-LD inválido');
+      error(page, 'invalid JSON-LD');
     }
   }
 }
 
-function conferirEnderecoExterno(pagina, tag, attrs, url) {
+function checkExternalUrl(page, tag, attrs, url) {
   if (tag !== 'a') {
-    if (!(tag === 'link' && /rel="canonical"/.test(attrs))) erro(pagina, `recurso externo em <${tag}>: ${url}`);
+    if (!(tag === 'link' && /rel="canonical"/.test(attrs))) error(page, `external resource in <${tag}>: ${url}`);
     return;
   }
-  externos += 1;
+  external += 1;
   if (!/rel="[^"]*noopener[^"]*noreferrer[^"]*"/.test(attrs))
-    erro(pagina, `link externo sem rel="noopener noreferrer": ${url}`);
-  if (!url.startsWith('https://')) erro(pagina, `link externo sem https: ${url}`);
+    error(page, `external link without rel="noopener noreferrer": ${url}`);
+  if (!url.startsWith('https://')) error(page, `external link without https: ${url}`);
 }
 
-function conferirEnderecoInterno(pagina, url) {
+function checkInternalUrl(page, url) {
   if (!url.startsWith(`${base}/`)) {
-    erro(pagina, `link interno fora do basePath: ${url}`);
+    error(page, `internal link outside the basePath: ${url}`);
     return;
   }
   links += 1;
-  const [semHash, hash] = url.split('#');
-  const destino = arquivoDe(semHash.split('?')[0]);
-  if (!destino) erro(pagina, `link quebrado: ${url}`);
-  else if (hash && destino.endsWith('.html') && !ids.get(destino)?.has(hash))
-    erro(pagina, `âncora inexistente em ${destino}: #${hash}`);
+  const [withoutHash, hash] = url.split('#');
+  const destination = fileFor(withoutHash.split('?')[0]);
+  if (!destination) error(page, `broken link: ${url}`);
+  else if (hash && destination.endsWith('.html') && !ids.get(destination)?.has(hash))
+    error(page, `anchor does not exist in ${destination}: #${hash}`);
 }
 
-function conferirEnderecos(pagina, h) {
+function checkUrls(page, h) {
   for (const [, tag, attrs] of h.matchAll(/<(a|link|script|img|source|iframe|form)\b([^>]*)>/g)) {
-    const alvo = /\s(?:href|src|action)="([^"]*)"/.exec(attrs)?.[1];
-    if (alvo === undefined) continue;
-    const url = decodificar(alvo);
+    const target = /\s(?:href|src|action)="([^"]*)"/.exec(attrs)?.[1];
+    if (target === undefined) continue;
+    const url = decode(target);
     if (url.startsWith('mailto:')) continue;
-    if (/^https?:\/\//.test(url)) conferirEnderecoExterno(pagina, tag, attrs, url);
-    else if (!url.startsWith('#')) conferirEnderecoInterno(pagina, url);
-    else if (url.length > 1 && !ids.get(pagina).has(url.slice(1))) erro(pagina, `âncora sem destino: ${url}`);
+    if (/^https?:\/\//.test(url)) checkExternalUrl(page, tag, attrs, url);
+    else if (!url.startsWith('#')) checkInternalUrl(page, url);
+    else if (url.length > 1 && !ids.get(page).has(url.slice(1))) error(page, `anchor without a target: ${url}`);
   }
 }
 
-for (const [pagina, h] of html) {
-  conferirMetadados(pagina, h);
-  conferirCsp(pagina, h);
-  conferirSeguranca(pagina, h);
-  conferirEnderecos(pagina, h);
+for (const [page, h] of html) {
+  checkMetadata(page, h);
+  checkCsp(page, h);
+  checkSecurity(page, h);
+  checkUrls(page, h);
 }
 
-// ----- arquivos obrigatórios -----
+// ----- required files -----
 for (const f of [
   'index.html',
   '404.html',
@@ -186,45 +189,44 @@ for (const f of [
   'privacidade/index.html',
   'termos/index.html',
 ]) {
-  if (!arquivos.has(f)) erro(f, 'arquivo obrigatório ausente');
+  if (!files.has(f)) error(f, 'required file is missing');
 }
 const sitemap = readFileSync(join(DIST, 'sitemap.xml'), 'utf8');
 const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
 for (const loc of locs) {
   if (!loc.startsWith(config.baseUrl)) {
-    erro('sitemap.xml', `URL fora do baseUrl: ${loc}`);
+    error('sitemap.xml', `URL outside the baseUrl: ${loc}`);
     continue;
   }
-  if (!arquivoDe(base + loc.slice(config.baseUrl.length))) erro('sitemap.xml', `URL sem página: ${loc}`);
+  if (!fileFor(base + loc.slice(config.baseUrl.length))) error('sitemap.xml', `URL without a page: ${loc}`);
 }
 const manifest = JSON.parse(readFileSync(join(DIST, 'manifest.webmanifest'), 'utf8'));
-for (const icone of manifest.icons)
-  if (!arquivoDe(icone.src)) erro('manifest.webmanifest', `ícone ausente: ${icone.src}`);
-if (manifest.start_url !== `${base}/`) erro('manifest.webmanifest', 'start_url fora do basePath');
-if ([...arquivos].some(f => /(^|\/)(sw|service-worker)\.js$/.test(f)))
-  erro('dist', 'há um service worker no site (não deveria)');
-if (!!config.emailContato !== arquivos.has('.well-known/security.txt'))
-  erro('.well-known/security.txt', 'deve existir se, e somente se, emailContato estiver preenchido');
+for (const icon of manifest.icons) if (!fileFor(icon.src)) error('manifest.webmanifest', `missing icon: ${icon.src}`);
+if (manifest.start_url !== `${base}/`) error('manifest.webmanifest', 'start_url outside the basePath');
+if ([...files].some(f => /(^|\/)(sw|service-worker)\.js$/.test(f)))
+  error('dist', 'there is a service worker in the site (there should not be)');
+if (!!config.contactEmail !== files.has('.well-known/security.txt'))
+  error('.well-known/security.txt', 'must exist if, and only if, contactEmail is filled in');
 
-// ----- nenhum script do site usa APIs perigosas -----
-for (const f of [...arquivos].filter(x => /^assets\/v-[^/]+\/js\/.*\.js$/.test(x))) {
+// ----- no script of the site uses dangerous APIs -----
+for (const f of [...files].filter(x => /^assets\/v-[^/]+\/js\/.*\.js$/.test(x))) {
   const js = readFileSync(join(DIST, f), 'utf8');
   if (
     /\.innerHTML\s*=|\.outerHTML\s*=|insertAdjacentHTML|document\.write|\beval\(|new Function\(|localStorage\.clear\(/.test(
       js
     )
   )
-    erro(f, 'uso de innerHTML/eval/document.write/localStorage.clear');
-  if (/serviceWorker\.register/.test(js)) erro(f, 'registro de service worker');
-  if (/\b(prompt|alert|confirm)\(/.test(js)) erro(f, 'uso de prompt/alert/confirm');
+    error(f, 'use of innerHTML/eval/document.write/localStorage.clear');
+  if (/serviceWorker\.register/.test(js)) error(f, 'service worker registration');
+  if (/\b(prompt|alert|confirm)\(/.test(js)) error(f, 'use of prompt/alert/confirm');
 }
 
 console.log(
-  `Conferidas ${paginas.length} páginas, ${links} links internos, ${externos} links externos, ${locs.length} URLs no sitemap.`
+  `Checked ${pages.length} pages, ${links} internal links, ${external} external links, ${locs.length} URLs in the sitemap.`
 );
-if (erros.length) {
-  console.error(`\n${erros.length} problema(s):`);
-  for (const e of erros.slice(0, 80)) console.error(`- ${e}`);
+if (errors.length) {
+  console.error(`\n${errors.length} problem(s):`);
+  for (const e of errors.slice(0, 80)) console.error(`- ${e}`);
   process.exit(1);
 }
-console.log('Tudo certo: nenhum link quebrado e todas as páginas com CSP e metadados.');
+console.log('All good: no broken links and every page has CSP and metadata.');

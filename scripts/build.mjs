@@ -1,127 +1,128 @@
 #!/usr/bin/env node
-// npm run build  ->  gera o site estático em dist/
-// Variáveis de ambiente (usadas só pelos testes):
-//   SITE_CONFIG=/caminho/config.json   usa outro arquivo de configuração
-//   SAIDA=pasta                        gera em outra pasta (relativa à raiz do projeto)
+// npm run build  ->  generates the static site in dist/
+// Environment variables (used only by the tests):
+//   SITE_CONFIG=/path/to/config.json   uses another configuration file
+//   OUTPUT=dir                         generates into another folder (relative to the project root)
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { arquivosDeApoio } from './lib/arquivos-de-apoio.mjs';
-import { lerConfig } from './lib/config.mjs';
-import { RAIZ, carregarTudo } from './lib/conteudo.mjs';
-import { criarModelos } from './lib/modelos.mjs';
-import { copiarPyodide, tamanhoComprimidoMB, versaoDoPyodide } from './lib/pyodide.mjs';
-import { rodarExemplos } from './lib/saidas.mjs';
-import { versaoDosArquivos } from './lib/versao.mjs';
-import { publicada } from './paginas/comum.mjs';
-import { contar, todasAsPaginas } from './paginas/index.mjs';
-import { EXEMPLO_DA_CAPA } from './paginas/inicio.mjs';
+import { supportFiles } from './lib/support-files.mjs';
+import { readConfig } from './lib/config.mjs';
+import { ROOT, loadAll } from './lib/content.mjs';
+import { createTemplates } from './lib/templates.mjs';
+import { copyPyodide, compressedSizeMB, readPyodideVersion } from './lib/pyodide.mjs';
+import { runExamples } from './lib/outputs.mjs';
+import { filesVersion } from './lib/version.mjs';
+import { published } from './pages/common.mjs';
+import { count, allPages } from './pages/index.mjs';
+import { HOME_EXAMPLE } from './pages/home.mjs';
 
-const inicio = Date.now();
-const DIST = join(RAIZ, process.env.SAIDA || 'dist');
-const PASTAS_DO_NAVEGADOR = ['css', 'js', 'py'];
+const start = Date.now();
+const DIST = join(ROOT, process.env.OUTPUT || 'dist');
+const BROWSER_DIRS = ['css', 'js', 'py'];
 
-/** Mapa do curso em JSON: o JavaScript das páginas cruza com o progresso guardado no aparelho. */
-const montarMapa = ({ curso, extras }) => ({
-  curso: curso.titulo,
-  modulos: curso.modulos.map(mod => ({
+/** Course map as JSON: the JavaScript of the pages crosses it with the progress saved on the device. */
+const buildCourseMap = ({ course, extras }) => ({
+  course: course.title,
+  modules: course.modules.map(mod => ({
     id: mod.id,
-    titulo: mod.titulo,
-    aulas: mod.aulas.map(a => ({
+    title: mod.title,
+    lessons: mod.lessons.map(a => ({
       slug: a.slug,
-      titulo: a.meta.titulo,
-      minutos: a.meta.minutos,
-      publicada: publicada(a),
-      exercicios: a.exercicios.map(x => x.idGlobal),
+      title: a.meta.title,
+      minutes: a.meta.minutes,
+      published: published(a),
+      exercises: a.exercises.map(x => x.globalId),
     })),
   })),
-  extras: extras.exercicios.map(d => d.exercicio.idGlobal),
+  extras: extras.exercises.map(d => d.exercise.globalId),
 });
 
-function escrever(caminho, conteudo) {
-  const destino = join(DIST, caminho);
-  mkdirSync(dirname(destino), { recursive: true });
-  writeFileSync(destino, conteudo);
+function write(path, content) {
+  const target = join(DIST, path);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, content);
 }
 
-/** Põe a moldura e grava. O corpo é montado aqui para sabermos se a página usa Python (muda a CSP dela). */
-function gravarPagina(site, m, p) {
-  site.usouPython = false;
-  const corpo = p.corpo();
-  escrever(
-    p.caminho.endsWith('/') ? `${p.caminho}index.html` : p.caminho,
-    m.layout({ ...p, corpo, python: p.python || site.usouPython })
+/** Adds the layout and writes the page. The body is built here so we know whether the page uses Python (it changes its CSP). */
+function writePage(site, m, p) {
+  site.usedPython = false;
+  const body = p.body();
+  write(
+    p.path.endsWith('/') ? `${p.path}index.html` : p.path,
+    m.layout({ ...p, body, python: p.python || site.usedPython })
   );
 }
 
-/** Título e descrição repetidos ou longos demais prejudicam a busca: o build para. */
-function conferirMetadados(paginas) {
-  const vistos = { titulo: new Map(), descricao: new Map() };
-  for (const p of paginas) {
-    const campos = { titulo: p.tituloCompleto || p.titulo, descricao: p.descricao };
-    for (const [campo, valor] of Object.entries(campos)) {
-      if (vistos[campo].has(valor))
-        throw new Error(`${campo} repetido em ${p.caminho} e ${vistos[campo].get(valor)}: "${valor}"`);
-      vistos[campo].set(valor, p.caminho);
+/** Repeated or overlong titles and descriptions hurt search ranking: the build stops. */
+function checkMetadata(pages) {
+  const seen = { title: new Map(), description: new Map() };
+  for (const p of pages) {
+    const fields = { title: p.fullTitle || p.title, description: p.description };
+    for (const [field, value] of Object.entries(fields)) {
+      if (seen[field].has(value))
+        throw new Error(`${field} repeated in ${p.path} and ${seen[field].get(value)}: "${value}"`);
+      seen[field].set(value, p.path);
     }
-    if (p.descricao.length > 175) throw new Error(`descrição longa demais (${p.descricao.length}) em ${p.caminho}`);
+    if (p.description.length > 175) throw new Error(`description too long (${p.description.length}) in ${p.path}`);
   }
 }
 
-const config = lerConfig(process.env.SITE_CONFIG || join(RAIZ, 'site.config.json'));
-const versaoPyodide = versaoDoPyodide();
-const conteudo = carregarTudo();
-const { saidas, versaoPython } = await rodarExemplos(conteudo, { inicio: EXEMPLO_DA_CAPA });
-const mapa = montarMapa(conteudo);
-const versao = versaoDosArquivos(join(RAIZ, 'src'), PASTAS_DO_NAVEGADOR, [mapa, config]);
+const config = readConfig(process.env.SITE_CONFIG || join(ROOT, 'site.config.json'));
+const pyodideVersion = readPyodideVersion();
+const content = loadAll();
+const { outputs, pythonVersion } = await runExamples(content, { home: HOME_EXAMPLE });
+const courseMap = buildCourseMap(content);
+const version = filesVersion(join(ROOT, 'src'), BROWSER_DIRS, [courseMap, config]);
 const site = {
   config,
-  versao,
-  saidas,
-  versaoPyodide,
-  versaoPython,
-  tamanhoPython: tamanhoComprimidoMB(),
-  limiteSegundos: 15,
-  ano: new Date().getFullYear(),
-  dataExtenso: '30 de dezembro de 2026',
-  errosPublicados: new Set(conteudo.erros.map(e => e.slug)),
-  usouPython: false,
+  version,
+  outputs,
+  pyodideVersion,
+  pythonVersion,
+  pythonSize: compressedSizeMB(),
+  limitSeconds: 15,
+  year: new Date().getFullYear(),
+  longDate: '30 de dezembro de 2026',
+  publishedErrors: new Set(content.errors.map(e => e.slug)),
+  usedPython: false,
 };
-const m = criarModelos(site);
-const paginas = todasAsPaginas({ site, m, conteudo });
+const m = createTemplates(site);
+const pages = allPages({ site, m, content });
 
 rmSync(DIST, { recursive: true, force: true });
-for (const p of paginas) gravarPagina(site, m, p);
-const ativos = join('assets', `v-${versao}`);
-for (const pasta of PASTAS_DO_NAVEGADOR)
-  cpSync(join(RAIZ, 'src', pasta), join(DIST, ativos, pasta), { recursive: true });
-escrever(join(ativos, 'dados', 'curso.json'), JSON.stringify(mapa));
-copiarPyodide(join(DIST, 'assets', `pyodide-${versaoPyodide}`), versaoPyodide);
-// Arquivos que vão para a raiz como estão (um CNAME, por exemplo). A pasta é opcional.
-if (existsSync(join(RAIZ, 'src', 'estatico'))) cpSync(join(RAIZ, 'src', 'estatico'), DIST, { recursive: true });
-for (const [caminho, texto] of arquivosDeApoio(config, paginas, m.abs)) escrever(caminho, texto);
-conferirMetadados(paginas);
+for (const p of pages) writePage(site, m, p);
+const assets = join('assets', `v-${version}`);
+for (const dir of BROWSER_DIRS) cpSync(join(ROOT, 'src', dir), join(DIST, assets, dir), { recursive: true });
+write(join(assets, 'data', 'course.json'), JSON.stringify(courseMap));
+copyPyodide(join(DIST, 'assets', `pyodide-${pyodideVersion}`), pyodideVersion);
+// Files that go to the root as they are (a CNAME, for example). The folder is optional.
+if (existsSync(join(ROOT, 'src', 'static'))) cpSync(join(ROOT, 'src', 'static'), DIST, { recursive: true });
+for (const [path, text] of supportFiles(config, pages, m.abs)) write(path, text);
+checkMetadata(pages);
 
-// ---------- resumo ----------
-const numeros = contar(conteudo);
-const cor = (n, t) => (process.stdout.isTTY ? `\u001b[${n}m${t}\u001b[0m` : t);
+// ---------- summary ----------
+const numbers = count(content);
+const color = (n, t) => (process.stdout.isTTY ? `\u001b[${n}m${t}\u001b[0m` : t);
 console.log(
-  `Build pronto em ${((Date.now() - inicio) / 1000).toFixed(1)}s: ${paginas.length} páginas em ${DIST.replace(RAIZ, '')}/ (versão ${versao})`
+  `Build ready in ${((Date.now() - start) / 1000).toFixed(1)}s: ${pages.length} pages in ${DIST.replace(ROOT, '')}/ (version ${version})`
 );
 console.log(
-  `  aulas publicadas: ${numeros.aulasPublicadas} de ${numeros.aulasPublicadas + numeros.aulasEsqueleto} | exercícios de aula: ${numeros.exerciciosDeAula} | extras: ${numeros.extras} | erros: ${conteudo.erros.length} | guias: ${conteudo.guias.length} | termos: ${conteudo.glossario.length}`
+  `  published lessons: ${numbers.publishedLessons} of ${numbers.publishedLessons + numbers.skeletonLessons} | lesson exercises: ${numbers.lessonExercises} | extras: ${numbers.extras} | errors: ${content.errors.length} | guides: ${content.guides.length} | terms: ${content.glossary.length}`
 );
 console.log(
-  `  Pyodide ${versaoPyodide} (Python ${versaoPython}), cerca de ${site.tamanhoPython} MB comprimido; ${saidas.size} exemplos executados para gerar as saídas`
+  `  Pyodide ${pyodideVersion} (Python ${pythonVersion}), about ${site.pythonSize} MB compressed; ${outputs.size} examples executed to generate the outputs`
 );
-if (!config.emailContato) {
-  console.log(cor('1;33', '\n  ATENÇÃO: "emailContato" está vazio em site.config.json.'));
+if (!config.contactEmail) {
+  console.log(color('1;33', '\n  WARNING: "contactEmail" is empty in site.config.json.'));
   console.log(
-    cor(
+    color(
       '1;33',
-      '  Preencha antes de ligar anúncios ou estatísticas: a Política de Privacidade precisa de um canal de contato (LGPD)'
+      '  Fill it in before turning on ads or analytics: the Privacy Policy needs a contact channel (LGPD, the Brazilian data protection law)'
     )
   );
-  console.log(cor('1;33', '  e o arquivo /.well-known/security.txt só é gerado com esse campo preenchido.\n'));
-  if (config.temConsentimento)
-    console.log(cor('1;31', '  AdSense/GA4 estão configurados SEM e-mail de contato. Não publique assim.\n'));
+  console.log(
+    color('1;33', '  and the /.well-known/security.txt file is only generated when this field is filled in.\n')
+  );
+  if (config.hasConsent)
+    console.log(color('1;31', '  AdSense/GA4 are configured WITHOUT a contact e-mail. Do not publish like this.\n'));
 }

@@ -3,16 +3,16 @@ import js from '@eslint/js';
 import prettier from 'eslint-config-prettier/flat';
 import globals from 'globals';
 
-/** Pastas que uma camada não pode importar (o sentido das dependências está em docs/agents/architecture.md). */
-const semImportar = (padroes, motivo) => ({
-  'no-restricted-imports': ['error', { patterns: [{ group: padroes, message: motivo }] }],
+/** Folders that a layer cannot import (the direction of the dependencies is in docs/agents/architecture.md). */
+const withoutImporting = (patterns, reason) => ({
+  'no-restricted-imports': ['error', { patterns: [{ group: patterns, message: reason }] }],
 });
 
 export default defineConfig([
-  globalIgnores(['**/dist*/**', '**/coverage/**', '**/.tmp/**', '.chrome-teste/**']),
+  globalIgnores(['**/dist*/**', '**/coverage/**', '**/.tmp/**', '.chrome-test/**']),
   js.configs.recommended,
   {
-    name: 'projeto/base',
+    name: 'project/base',
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module' },
     linterOptions: { reportUnusedDisableDirectives: 'error' },
     rules: {
@@ -30,25 +30,25 @@ export default defineConfig([
     },
   },
 
-  // Rodam no Node: geração do site, scripts e testes.
+  // Run in Node: site generation, scripts and tests.
   {
-    name: 'projeto/node',
+    name: 'project/node',
     files: ['scripts/**', 'test/**', '*.mjs'],
     languageOptions: { globals: globals.node },
   },
 
-  // Vai para o navegador.
+  // Goes to the browser.
   {
-    name: 'projeto/navegador',
+    name: 'project/browser',
     files: ['src/js/**'],
     languageOptions: { globals: globals.browser },
-    rules: semImportar(['node:*', '**/scripts/**'], 'src/js vai para o navegador: só importa de src/js.'),
+    rules: withoutImporting(['node:*', '**/scripts/**'], 'src/js goes to the browser: it only imports from src/js.'),
   },
 
-  // Regras do curso (correção, progresso, erros): também rodam no build e nos testes, por isso sem tela.
+  // Course rules (grading, progress, errors): they also run in the build and in the tests, hence no DOM.
   {
-    name: 'projeto/nucleo',
-    files: ['src/js/nucleo/**'],
+    name: 'project/core',
+    files: ['src/js/core/**'],
     languageOptions: {
       globals: {
         ...Object.fromEntries(Object.keys(globals.browser).map(g => [g, 'off'])),
@@ -57,33 +57,33 @@ export default defineConfig([
     },
     rules: {
       'no-console': 'error',
-      ...semImportar(['node:*', '../*', '**/scripts/**'], 'src/js/nucleo só pode importar de src/js/nucleo.'),
+      ...withoutImporting(['node:*', '../*', '**/scripts/**'], 'src/js/core can only import from src/js/core.'),
     },
   },
 
-  // Tabela de regras (mensagem do Python -> explicação em português): a ordem importa, e dividir esconderia isso.
-  { name: 'projeto/tabela-de-erros', files: ['src/js/nucleo/erros-python.js'], rules: { 'max-lines': 'off' } },
+  // Rule table (Python message -> explanation in Portuguese): order matters, and splitting it would hide that.
+  { name: 'project/error-table', files: ['src/js/core/python-errors.js'], rules: { 'max-lines': 'off' } },
 
-  // Roda dentro do Web Worker, que não enxerga a página.
-  { name: 'projeto/worker', files: ['src/js/py-worker.js'], languageOptions: { globals: globals.worker } },
+  // Runs inside the Web Worker, which cannot see the page.
+  { name: 'project/worker', files: ['src/js/py-worker.js'], languageOptions: { globals: globals.worker } },
 
-  // Páginas e modelos são texto e HTML em template: dividir separaria a abertura do fechamento das tags.
+  // Pages and templates are text and HTML in template literals: splitting would separate opening tags from closing ones.
   {
-    name: 'projeto/paginas',
-    files: ['scripts/paginas/**', 'scripts/lib/modelos/**'],
+    name: 'project/pages',
+    files: ['scripts/pages/**', 'scripts/lib/templates/**'],
     rules: { 'max-lines-per-function': 'off' },
   },
 
-  // Teste é tabela de casos e laços aninhados: o que importa é cobrir tudo, não o tamanho.
+  // Tests are tables of cases and nested loops: what matters is covering everything, not the size.
   {
-    name: 'projeto/testes',
+    name: 'project/tests',
     files: ['test/**', 'scripts/e2e/**'],
     rules: { 'max-lines': 'off', 'max-lines-per-function': 'off', 'max-depth': 'off', complexity: 'off' },
   },
-  // Abrem o Chrome: parte do código roda dentro da página (page.evaluate).
+  // They open Chrome: part of the code runs inside the page (page.evaluate).
   {
-    name: 'projeto/dentro-do-chrome',
-    files: ['scripts/e2e.mjs', 'scripts/e2e/**', 'scripts/foto.mjs', 'test/apoio/navegador.mjs'],
+    name: 'project/inside-chrome',
+    files: ['scripts/e2e.mjs', 'scripts/e2e/**', 'scripts/screenshot.mjs', 'test/support/browser.mjs'],
     languageOptions: { globals: globals.browser },
   },
   prettier,

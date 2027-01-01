@@ -1,87 +1,86 @@
-// Lê e confere site.config.json. Tudo o que entra em HTML, CSP ou URL é validado aqui.
+// Reads and validates site.config.json. Everything that goes into HTML, CSP or a URL is validated here.
 import { readFileSync } from 'node:fs';
-import { urlSegura } from '../../src/js/nucleo/escape.js';
+import { safeUrl } from '../../src/js/core/escape.js';
 
-const texto = v => (typeof v === 'string' ? v.trim() : '');
-const objeto = v => (v && typeof v === 'object' ? v : {});
+const text = v => (typeof v === 'string' ? v.trim() : '');
+const object = v => (v && typeof v === 'object' ? v : {});
 
 const RE_BASE_URL = /^https:\/\/[a-z0-9.-]+(\/[a-z0-9._~-]+)*$/i;
 const RE_BASE_URL_LOCAL = /^http:\/\/localhost(:\d+)?(\/[a-z0-9._~-]+)*$/i;
-const POSICOES_DE_ANUNCIO = ['conteudo'];
+const AD_POSITIONS = ['content'];
 
-/** Regras dos campos simples: [o que está errado, mensagem]. Campo opcional vazio é aceito. */
-const REGRAS = [
-  [c => c.nome.length > 40 || /[<>]/.test(c.nome), 'nome: até 40 caracteres, sem < ou >'],
+/** Rules of the simple fields: [what is wrong, message]. An empty optional field is accepted. */
+const RULES = [
+  [c => c.name.length > 40 || /[<>]/.test(c.name), 'name: up to 40 characters, without < or >'],
   [
     c => !RE_BASE_URL.test(c.baseUrl) && !RE_BASE_URL_LOCAL.test(c.baseUrl),
-    'baseUrl: precisa ser um endereço https:// sem barra no fim',
+    'baseUrl: must be an https:// address without a trailing slash',
   ],
-  [c => !/^(\/[a-z0-9][a-z0-9._-]*)*$/i.test(c.basePath), 'basePath: vazio ou no formato /pasta'],
-  [c => c.baseUrl && !c.baseUrl.endsWith(c.basePath), 'baseUrl precisa terminar com o basePath'],
+  [c => !/^(\/[a-z0-9][a-z0-9._-]*)*$/i.test(c.basePath), 'basePath: empty or in the format /folder'],
+  [c => c.baseUrl && !c.baseUrl.endsWith(c.basePath), 'baseUrl must end with the basePath'],
   [
-    c => c.emailContato && !/^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(c.emailContato),
-    'emailContato: e-mail inválido',
+    c => c.contactEmail && !/^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(c.contactEmail),
+    'contactEmail: invalid e-mail',
   ],
   [
     c => c.adsenseClient && !/^ca-pub-\d{10,20}$/.test(c.adsenseClient),
-    'adsenseClient: formato esperado ca-pub-0000000000000000',
+    'adsenseClient: expected format ca-pub-0000000000000000',
   ],
-  [c => c.ga4Id && !/^G-[A-Z0-9]{4,20}$/.test(c.ga4Id), 'ga4Id: formato esperado G-XXXXXXXXXX'],
+  [c => c.ga4Id && !/^G-[A-Z0-9]{4,20}$/.test(c.ga4Id), 'ga4Id: expected format G-XXXXXXXXXX'],
   [
-    c => c.pixChave.length > 140 || /[<>"'`\s]/.test(c.pixChave),
-    'pixChave: até 140 caracteres, sem espaços, aspas ou < >',
+    c => c.pixKey.length > 140 || /[<>"'`\s]/.test(c.pixKey),
+    'pixKey: up to 140 characters, without spaces, quotes or < >',
   ],
 ];
 
-function lerSlots(bruto, erros) {
+function readSlots(raw, errors) {
   const slots = {};
-  for (const [nome, id] of Object.entries(objeto(bruto))) {
-    if (!POSICOES_DE_ANUNCIO.includes(nome))
-      erros.push(`adsenseSlots: posição desconhecida "${nome}" (aceita: ${POSICOES_DE_ANUNCIO.join(', ')})`);
-    else if (!/^\d{6,20}$/.test(String(id)))
-      erros.push(`adsenseSlots.${nome}: precisa ser o número do bloco de anúncio`);
-    else slots[nome] = String(id);
+  for (const [name, id] of Object.entries(object(raw))) {
+    if (!AD_POSITIONS.includes(name))
+      errors.push(`adsenseSlots: unknown position "${name}" (accepted: ${AD_POSITIONS.join(', ')})`);
+    else if (!/^\d{6,20}$/.test(String(id))) errors.push(`adsenseSlots.${name}: must be the number of the ad unit`);
+    else slots[name] = String(id);
   }
   return slots;
 }
 
-function lerAfiliados(bruto, erros) {
-  const lista = [];
-  for (const [chave, item] of Object.entries(objeto(bruto))) {
-    const url = urlSegura(item?.url);
-    if (!/^[a-z0-9-]{1,40}$/.test(chave) || !/^https:\/\//i.test(url || '') || !texto(item?.rotulo)) {
-      erros.push(`afiliados.${chave}: precisa de "rotulo" e de "url" começando com https://`);
+function readAffiliates(raw, errors) {
+  const list = [];
+  for (const [key, item] of Object.entries(object(raw))) {
+    const url = safeUrl(item?.url);
+    if (!/^[a-z0-9-]{1,40}$/.test(key) || !/^https:\/\//i.test(url || '') || !text(item?.label)) {
+      errors.push(`affiliates.${key}: needs a "label" and a "url" starting with https://`);
       continue;
     }
-    const [rotulo, descricao] = [texto(item.rotulo).slice(0, 80), texto(item.descricao).slice(0, 200)];
-    lista.push({ chave, url, rotulo, descricao });
+    const [label, description] = [text(item.label).slice(0, 80), text(item.description).slice(0, 200)];
+    list.push({ key, url, label, description });
   }
-  return lista;
+  return list;
 }
 
-export function conferirConfig(bruto) {
+export function validateConfig(raw) {
   const c = {
-    nome: texto(bruto.nome) || 'Código do Zero',
-    baseUrl: texto(bruto.baseUrl).replace(/\/+$/, ''),
-    basePath: texto(bruto.basePath).replace(/\/+$/, ''),
-    emailContato: texto(bruto.emailContato),
-    adsenseClient: texto(bruto.adsenseClient),
+    name: text(raw.name) || 'Código do Zero',
+    baseUrl: text(raw.baseUrl).replace(/\/+$/, ''),
+    basePath: text(raw.basePath).replace(/\/+$/, ''),
+    contactEmail: text(raw.contactEmail),
+    adsenseClient: text(raw.adsenseClient),
     adsenseSlots: {},
-    anunciosNaoPersonalizados: bruto.anunciosNaoPersonalizados !== false,
-    ga4Id: texto(bruto.ga4Id),
-    afiliados: [],
-    pixChave: texto(bruto.pixChave),
+    nonPersonalizedAds: raw.nonPersonalizedAds !== false,
+    ga4Id: text(raw.ga4Id),
+    affiliates: [],
+    pixKey: text(raw.pixKey),
   };
-  const erros = REGRAS.filter(([errado]) => errado(c)).map(([, mensagem]) => mensagem);
-  c.adsenseSlots = lerSlots(bruto.adsenseSlots, erros);
-  c.afiliados = lerAfiliados(bruto.afiliados, erros);
-  if (erros.length) throw new Error(`site.config.json inválido:\n  - ${erros.join('\n  - ')}`);
-  c.temAnuncios = !!c.adsenseClient;
-  c.temEstatisticas = !!c.ga4Id;
-  c.temConsentimento = c.temAnuncios || c.temEstatisticas;
+  const errors = RULES.filter(([wrong]) => wrong(c)).map(([, message]) => message);
+  c.adsenseSlots = readSlots(raw.adsenseSlots, errors);
+  c.affiliates = readAffiliates(raw.affiliates, errors);
+  if (errors.length) throw new Error(`invalid site.config.json:\n  - ${errors.join('\n  - ')}`);
+  c.hasAds = !!c.adsenseClient;
+  c.hasAnalytics = !!c.ga4Id;
+  c.hasConsent = c.hasAds || c.hasAnalytics;
   return c;
 }
 
-export function lerConfig(caminho) {
-  return conferirConfig(JSON.parse(readFileSync(caminho, 'utf8')));
+export function readConfig(path) {
+  return validateConfig(JSON.parse(readFileSync(path, 'utf8')));
 }

@@ -1,0 +1,84 @@
+{
+  "title": "Python do Zero",
+  "description": "Curso gratuito de Python para quem nunca programou. Você lê uma explicação curta, escreve código no navegador e o site corrige os exercícios na hora.",
+  "modules": [
+    {
+      "id": "primeiros-passos",
+      "title": "Primeiros passos",
+      "description": "Seu primeiro programa, contas, comentários e como ler mensagens de erro.",
+      "lessons": ["seu-primeiro-programa", "contas-com-python", "ordem-e-comentarios", "erros-sao-normais"]
+    },
+    {
+      "id": "variaveis-e-tipos",
+      "title": "Variáveis e tipos",
+      "description": "Guarde valores em variáveis e conheça os tipos de dado mais usados.",
+      "lessons": ["variaveis", "tipos-de-dados", "operacoes-com-textos", "conversao-de-tipos"]
+    },
+    {
+      "id": "entrada-e-saida",
+      "title": "Entrada e saída",
+      "description": "Programas que conversam: leia dados com input() e mostre resultados bem formatados.",
+      "lessons": ["input-lendo-dados", "input-com-numeros", "f-strings", "formatando-a-saida"]
+    },
+    {
+      "id": "condicoes",
+      "title": "Condições",
+      "description": "Faça o programa tomar decisões com if, else, elif e os operadores lógicos.",
+      "lessons": ["if-primeira-decisao", "if-else", "elif-varias-opcoes", "and-or-not"]
+    },
+    {
+      "id": "repeticoes",
+      "title": "Repetições",
+      "description": "Repita tarefas com while e for, sem copiar e colar código.",
+      "lessons": ["while", "for-e-range", "contadores-e-acumuladores", "break-e-continue", "lacos-aninhados"]
+    },
+    {
+      "id": "listas",
+      "title": "Listas",
+      "description": "Guarde vários valores em uma variável só e trabalhe com todos de uma vez.",
+      "lessons": ["listas-criar-e-acessar", "listas-modificar", "percorrer-listas", "fatias-e-ordenacao"]
+    },
+    {
+      "id": "strings",
+      "title": "Textos (strings)",
+      "description": "Tudo o que dá para fazer com textos: posições, fatias e os métodos mais úteis.",
+      "lessons": ["strings-posicoes-e-fatias", "metodos-de-string", "percorrer-textos"]
+    },
+    {
+      "id": "colecoes",
+      "title": "Tuplas, dicionários e conjuntos",
+      "description": "As outras estruturas de dados do Python e quando usar cada uma.",
+      "lessons": ["tuplas", "dicionarios", "percorrer-dicionarios", "conjuntos"]
+    },
+    {
+      "id": "funcoes",
+      "title": "Funções",
+      "description": "Organize o programa em blocos reutilizáveis com def, parâmetros e return.",
+      "lessons": ["funcoes-def", "parametros-e-return", "escopo-e-valores-padrao", "funcoes-na-pratica"]
+    },
+    {
+      "id": "erros-e-excecoes",
+      "title": "Erros e exceções",
+      "description": "Programas que não quebram: trate erros com try e except e valide o que o usuário digita.",
+      "lessons": ["try-except", "validando-entradas"]
+    },
+    {
+      "id": "arquivos-e-modulos",
+      "title": "Arquivos e módulos",
+      "description": "Use o que já vem pronto no Python e guarde dados em arquivos.",
+      "lessons": ["modulos-e-import", "ler-arquivos", "escrever-arquivos"]
+    },
+    {
+      "id": "projetos-finais",
+      "title": "Projetos finais",
+      "description": "Três programas completos para juntar tudo o que você aprendeu.",
+      "lessons": ["projeto-jogo-de-adivinhacao", "projeto-agenda-de-contatos", "projeto-analisador-de-texto"]
+    },
+    {
+      "id": "proximos-passos",
+      "title": "Próximos passos",
+      "description": "Revisão geral e o caminho para continuar estudando depois do curso.",
+      "lessons": ["desafio-final-e-proximos-passos"]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+[
+  { "id": "primeiros-passos", "title": "Primeiros passos: print e contas", "description": "Exercícios com print(), operadores matemáticos e ordem das contas." },
+  { "id": "variaveis-e-tipos", "title": "Variáveis e tipos", "description": "Exercícios com variáveis, int, float, str e conversão de tipos." },
+  { "id": "entrada-e-saida", "title": "Entrada e saída", "description": "Exercícios com input(), f-strings e formatação de números." },
+  { "id": "condicoes", "title": "Condições (if, elif, else)", "description": "Exercícios de decisão com if, else, elif, and, or e not." },
+  { "id": "repeticoes", "title": "Repetições (while e for)", "description": "Exercícios com laços, contadores, acumuladores e range()." },
+  { "id": "listas", "title": "Listas", "description": "Exercícios de criar, percorrer, filtrar e ordenar listas." },
+  { "id": "strings", "title": "Textos (strings)", "description": "Exercícios com fatias, métodos de texto e contagem de caracteres." },
+  { "id": "dicionarios", "title": "Dicionários, tuplas e conjuntos", "description": "Exercícios com chave e valor, contagem de ocorrências e conjuntos." },
+  { "id": "funcoes", "title": "Funções", "description": "Exercícios de criar funções com parâmetros e return." }
+]

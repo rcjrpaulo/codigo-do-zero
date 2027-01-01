@@ -9,7 +9,7 @@
       "Bash(npm run coverage)",
       "Bash(npm run build)",
       "Bash(npm run check)",
-      "Bash(npm run validar)"
+      "Bash(npm run validate)"
     ]
   }
 }

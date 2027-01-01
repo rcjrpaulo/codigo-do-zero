@@ -1,118 +1,121 @@
-// Roda o harness de verdade, no mesmo Pyodide que vai para o site.
+// Runs the real harness, in the same Pyodide that goes to the site.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { criarPython } from '../scripts/lib/python.mjs';
-import { montarPedido, avaliarTeste } from '../src/js/nucleo/correcao.js';
-import { explicarErro } from '../src/js/nucleo/erros-python.js';
+import { createPython } from '../scripts/lib/python.mjs';
+import { buildRequest, gradeTestCase } from '../src/js/core/grading.js';
+import { explainError } from '../src/js/core/python-errors.js';
 
-const py = criarPython();
-after(() => py.encerrar());
-const rodar = (codigo, extra = {}, tempoMs = 20000) => py.executar({ codigo, ...extra }, { tempoMs });
+const py = createPython();
+after(() => py.close());
+const run = (code, extra = {}, timeoutMs = 20000) => py.execute({ code, ...extra }, { timeoutMs });
 
-test('print vira saída; input lê do campo Entradas e a pergunta não entra na saída comparada', async () => {
-  const r = await rodar('nome = input("Seu nome: ")\nprint("Oi,", nome)', { entradas: ['Ana'] });
-  assert.equal(r.erro, null);
-  assert.equal(r.saida, 'Oi, Ana\n');
-  assert.deepEqual(r.eventos, [
-    ['pergunta', 'Seu nome: '],
-    ['entrada', 'Ana\n'],
-    ['saida', 'Oi, Ana\n'],
+test('print becomes output; input reads from the inputs field and the prompt does not enter the compared output', async () => {
+  const r = await run('nome = input("Seu nome: ")\nprint("Oi,", nome)', { inputs: ['Ana'] });
+  assert.equal(r.error, null);
+  assert.equal(r.output, 'Oi, Ana\n');
+  assert.deepEqual(r.events, [
+    ['prompt', 'Seu nome: '],
+    ['input', 'Ana\n'],
+    ['output', 'Oi, Ana\n'],
   ]);
 });
 
-test('input sem entrada disponível dá EOFError explicado em português', async () => {
-  const r = await rodar('a = input()\nb = input()', { entradas: ['1'] });
-  assert.equal(r.erro.tipo, 'EOFError');
-  assert.match(r.erro.mensagem, /Entradas/);
-  assert.equal(r.erro.linha, 2);
+test('input without an available line raises EOFError explained in Portuguese', async () => {
+  const r = await run('a = input()\nb = input()', { inputs: ['1'] });
+  assert.equal(r.error.type, 'EOFError');
+  assert.match(r.error.message, /Entradas/);
+  assert.equal(r.error.line, 2);
 });
 
-test('erros trazem tipo, linha e traceback só com o código do aluno', async () => {
-  const nome = await rodar('x = 1\nprint(y)');
-  assert.equal(nome.erro.tipo, 'NameError');
-  assert.equal(nome.erro.linha, 2);
-  assert.ok(nome.erro.texto.includes('programa.py'));
-  assert.ok(!/harness|_pyodide|<exec>/.test(nome.erro.texto), nome.erro.texto);
-  const sintaxe = await rodar('print("oi"');
-  assert.equal(sintaxe.erro.tipo, 'SyntaxError');
-  const recuo = await rodar('if True:\nprint(1)');
-  assert.equal(recuo.erro.tipo, 'IndentationError');
-  const zero = await rodar('print("antes")\nprint(1 / 0)');
-  assert.equal(zero.erro.tipo, 'ZeroDivisionError');
-  assert.equal(zero.saida, 'antes\n');
+test('errors bring type, line and a traceback with only the student code', async () => {
+  const name = await run('x = 1\nprint(y)');
+  assert.equal(name.error.type, 'NameError');
+  assert.equal(name.error.line, 2);
+  assert.ok(name.error.text.includes('programa.py'));
+  assert.ok(!/harness|_pyodide|<exec>/.test(name.error.text), name.error.text);
+  const syntax = await run('print("oi"');
+  assert.equal(syntax.error.type, 'SyntaxError');
+  const indent = await run('if True:\nprint(1)');
+  assert.equal(indent.error.type, 'IndentationError');
+  const zero = await run('print("antes")\nprint(1 / 0)');
+  assert.equal(zero.error.type, 'ZeroDivisionError');
+  assert.equal(zero.output, 'antes\n');
 });
 
-test('teste por chamada compara valor e tipo', async () => {
-  const codigo = 'def dobro(n):\n    return n * 2\n';
-  const certo = await rodar(codigo, { chamada: 'dobro(4)', esperado: '8' });
-  assert.equal(certo.chamada.iguais, true);
-  const errado = await rodar('def dobro(n):\n    print(n * 2)\n', { chamada: 'dobro(4)', esperado: '8' });
-  assert.equal(errado.chamada.iguais, false);
-  assert.equal(errado.chamada.retorno, 'None');
-  const texto = await rodar('def dobro(n):\n    return str(n * 2)\n', { chamada: 'dobro(4)', esperado: '8' });
-  assert.equal(texto.chamada.iguais, false);
-  const real = await rodar('def media(a, b):\n    return (a + b) / 2\n', {
-    chamada: 'media(0.1, 0.2)',
-    esperado: '0.15',
+test('a test by call compares value and type', async () => {
+  const code = 'def dobro(n):\n    return n * 2\n';
+  const right = await run(code, { call: 'dobro(4)', expected: '8' });
+  assert.equal(right.call.equal, true);
+  const wrong = await run('def dobro(n):\n    print(n * 2)\n', { call: 'dobro(4)', expected: '8' });
+  assert.equal(wrong.call.equal, false);
+  assert.equal(wrong.call.returned, 'None');
+  const text = await run('def dobro(n):\n    return str(n * 2)\n', { call: 'dobro(4)', expected: '8' });
+  assert.equal(text.call.equal, false);
+  const real = await run('def media(a, b):\n    return (a + b) / 2\n', {
+    call: 'media(0.1, 0.2)',
+    expected: '0.15',
   });
-  assert.equal(real.chamada.iguais, true);
-  const falta = await rodar('x = 1', { chamada: 'dobro(4)', esperado: '8' });
-  assert.equal(falta.erro.tipo, 'NameError');
-  assert.equal(falta.erro.fase, 'chamada');
+  assert.equal(real.call.equal, true);
+  const missing = await run('x = 1', { call: 'dobro(4)', expected: '8' });
+  assert.equal(missing.error.type, 'NameError');
+  assert.equal(missing.error.phase, 'call');
 });
 
-test('laço infinito é interrompido pelo tempo limite e o Python volta a funcionar', async () => {
-  const r = await rodar('while True:\n    pass', {}, 1500);
-  assert.deepEqual(r, { tempoEsgotado: true });
-  const depois = await rodar('print(2 + 2)');
-  assert.equal(depois.saida, '4\n');
+test('an infinite loop is interrupted by the time limit and Python works again', async () => {
+  const r = await run('while True:\n    pass', {}, 1500);
+  assert.deepEqual(r, { timedOut: true });
+  const afterwards = await run('print(2 + 2)');
+  assert.equal(afterwards.output, '4\n');
 });
 
-test('saída gigante é cortada em vez de travar', async () => {
-  const r = await rodar('while True:\n    print("x" * 1000)');
-  assert.equal(r.saida_cortada, true);
-  assert.ok(r.saida.length <= 70000);
+test('huge output is truncated instead of freezing', async () => {
+  const r = await run('while True:\n    print("x" * 1000)');
+  assert.equal(r.output_truncated, true);
+  assert.ok(r.output.length <= 70000);
 });
 
-test('uma execução não vaza variáveis nem arquivos para a seguinte', async () => {
-  await rodar('segredo = 123\nopen("a.txt", "w").write("oi")');
-  const r = await rodar('import os\nprint("segredo" in dir(), os.path.exists("a.txt"))');
-  assert.equal(r.saida, 'False False\n');
+test('a run does not leak variables or files into the next one', async () => {
+  await run('segredo = 123\nopen("a.txt", "w").write("oi")');
+  const r = await run('import os\nprint("segredo" in dir(), os.path.exists("a.txt"))');
+  assert.equal(r.output, 'False False\n');
 });
 
-test('arquivos de teste: o programa lê o que o teste fornece e o teste lê o que o programa grava', async () => {
-  const r = await rodar(
+test('test files: the program reads what the test provides and the test reads what the program writes', async () => {
+  const r = await run(
     'with open("nomes.txt") as f:\n    linhas = f.read().split()\nwith open("total.txt", "w") as f:\n    f.write(str(len(linhas)))',
-    { arquivos: { 'nomes.txt': 'Ana\nBia\nCaio\n' }, arquivosEsperados: ['total.txt', 'nao-existe.txt'] }
+    { files: { 'nomes.txt': 'Ana\nBia\nCaio\n' }, expectedFiles: ['total.txt', 'nao-existe.txt'] }
   );
-  assert.equal(r.erro, null);
-  assert.equal(r.arquivos['total.txt'], '3');
-  assert.equal(r.arquivos['nao-existe.txt'], null);
+  assert.equal(r.error, null);
+  assert.equal(r.files['total.txt'], '3');
+  assert.equal(r.files['nao-existe.txt'], null);
 });
 
-test('semente fixa torna o random previsível', async () => {
-  const a = await rodar('import random\nprint(random.randint(1, 100))', { semente: 42 });
-  const b = await rodar('import random\nprint(random.randint(1, 100))', { semente: 42 });
-  assert.equal(a.saida, b.saida);
+test('a fixed seed makes random predictable', async () => {
+  const a = await run('import random\nprint(random.randint(1, 100))', { seed: 42 });
+  const b = await run('import random\nprint(random.randint(1, 100))', { seed: 42 });
+  assert.equal(a.output, b.output);
 });
 
-test('texto com cara de HTML impresso pelo programa volta como texto puro, sem alteração', async () => {
-  const r = await rodar('texto = "<img src=x onerror=alert(1)>"\nprint(texto)');
-  assert.equal(r.saida, '<img src=x onerror=alert(1)>\n');
+test('text that looks like HTML printed by the program comes back as plain text, unchanged', async () => {
+  const r = await run('texto = "<img src=x onerror=alert(1)>"\nprint(texto)');
+  assert.equal(r.output, '<img src=x onerror=alert(1)>\n');
 });
 
-test('fluxo completo de correção: solução certa passa, solução errada reprova', async () => {
-  const teste = { entrada: ['7'], saida: 'Ímpar\n' };
-  const certa = 'n = int(input("Número: "))\nprint("Par" if n % 2 == 0 else "Ímpar")';
-  const errada = 'n = int(input("Número: "))\nprint("Par")';
-  assert.equal(avaliarTeste(teste, await py.executar(montarPedido(certa, teste), { tempoMs: 20000 })).passou, true);
-  const v = avaliarTeste(teste, await py.executar(montarPedido(errada, teste), { tempoMs: 20000 }));
-  assert.equal(v.passou, false);
-  assert.equal(v.obtido, 'Par');
+test('complete grading flow: a right solution passes, a wrong solution fails', async () => {
+  const testCase = { input: ['7'], output: 'Ímpar\n' };
+  const correct = 'n = int(input("Número: "))\nprint("Par" if n % 2 == 0 else "Ímpar")';
+  const wrong = 'n = int(input("Número: "))\nprint("Par")';
+  assert.equal(
+    gradeTestCase(testCase, await py.execute(buildRequest(correct, testCase), { timeoutMs: 20000 })).passed,
+    true
+  );
+  const v = gradeTestCase(testCase, await py.execute(buildRequest(wrong, testCase), { timeoutMs: 20000 }));
+  assert.equal(v.passed, false);
+  assert.equal(v.actual, 'Par');
 });
 
-test('erros reais do Python desta versão caem na explicação certa', async () => {
-  const casos = [
+test('real errors of this Python version get the right explanation', async () => {
+  const cases = [
     ['print("a"', 'Faltou fechar um ('],
     ['x = 1)', 'Sobrou um )'],
     ['x = (1]', 'Abriu com um símbolo e fechou com outro'],
@@ -167,28 +170,28 @@ test('erros reais do Python desta versão caem na explicação certa', async () 
     ['10.0 ** 1000', 'Número grande demais'],
     ['raise MemoryError', 'Faltou memória'],
   ];
-  const errados = [];
-  for (const [codigo, titulo] of casos) {
-    const { erro } = await rodar(codigo);
-    const obtido = erro ? explicarErro(erro) : { titulo: '(não deu erro)', dicas: [] };
-    if (obtido.titulo !== titulo)
-      errados.push(
-        `${JSON.stringify(codigo)} [${erro?.tipo}: ${erro?.mensagem}] -> ${obtido.titulo} (esperado: ${titulo})`
+  const wrongOnes = [];
+  for (const [code, title] of cases) {
+    const { error } = await run(code);
+    const actual = error ? explainError(error) : { title: '(did not raise an error)', hints: [] };
+    if (actual.title !== title)
+      wrongOnes.push(
+        `${JSON.stringify(code)} [${error?.type}: ${error?.message}] -> ${actual.title} (expected: ${title})`
       );
   }
-  assert.deepEqual(errados, []);
+  assert.deepEqual(wrongOnes, []);
 });
 
-test('dicas usam a sugestão do próprio Python e reconhecem entrada vazia', async () => {
-  const dicas = async codigo => explicarErro((await rodar(codigo)).erro).dicas.join(' ');
-  assert.match(await dicas('nome = 1\nprint(nme)'), /quis escrever "nome"/);
-  assert.match(await dicas('"a".uper()'), /quis escrever "upper"/);
-  assert.ok(!/quis escrever/.test(await dicas('(5).xyz')), 'sem nome parecido, sem palpite');
-  assert.match(await dicas('int("")'), /O texto estava vazio/);
-  assert.match(explicarErro((await rodar('class Conta: pass\nConta() + 1')).erro).explicacao, /do tipo Conta e/);
+test('hints use the suggestion of Python itself and recognize an empty input', async () => {
+  const hints = async code => explainError((await run(code)).error).hints.join(' ');
+  assert.match(await hints('nome = 1\nprint(nme)'), /quis escrever "nome"/);
+  assert.match(await hints('"a".uper()'), /quis escrever "upper"/);
+  assert.ok(!/quis escrever/.test(await hints('(5).xyz')), 'no similar name, no guess');
+  assert.match(await hints('int("")'), /O texto estava vazio/);
+  assert.match(explainError((await run('class Conta: pass\nConta() + 1')).error).explanation, /do tipo Conta e/);
 });
 
-test('pedido que o harness não entende rejeita a promessa sem derrubar o Python', async () => {
-  await assert.rejects(py.executar({ codigo: 'x', entradas: 5 }), /not iterable/);
-  assert.equal((await rodar('print(1)')).saida, '1\n');
+test('a request that the harness does not understand rejects the promise without taking Python down', async () => {
+  await assert.rejects(py.execute({ code: 'x', inputs: 5 }), /not iterable/);
+  assert.equal((await run('print(1)')).output, '1\n');
 });

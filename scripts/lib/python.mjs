@@ -1,62 +1,62 @@
-// Executor de Python para o Node (build, validar e testes): o mesmo Pyodide e o mesmo
-// harness do navegador, em um worker_thread com tempo limite. Se um código travar,
-// o worker é encerrado e outro é criado no próximo pedido.
+// Python runner for Node (build, validate and tests): the same Pyodide and the same
+// harness as in the browser, in a worker_thread with a time limit. If some code hangs,
+// the worker is terminated and another one is created on the next request.
 import { Worker } from 'node:worker_threads';
 
-export function criarPython() {
+export function createPython() {
   let worker = null;
-  let pronto = null;
+  let ready = null;
   let seq = 0;
-  let versao = null;
-  const pendentes = new Map();
+  let version = null;
+  const pending = new Map();
 
-  function iniciar() {
+  function init() {
     worker = new Worker(new URL('./python-worker.mjs', import.meta.url));
-    pronto = new Promise((resolve, reject) => {
+    ready = new Promise((resolve, reject) => {
       worker.once('error', reject);
       worker.on('message', msg => {
-        if (msg.tipo === 'pronto') {
-          versao = msg.versao;
+        if (msg.type === 'ready') {
+          version = msg.version;
           resolve();
           return;
         }
-        const p = pendentes.get(msg.id);
+        const p = pending.get(msg.id);
         if (!p) return;
-        pendentes.delete(msg.id);
+        pending.delete(msg.id);
         clearTimeout(p.timer);
-        if (msg.falha) p.reject(new Error(msg.falha));
-        else p.resolve(msg.resultado);
+        if (msg.failure) p.reject(new Error(msg.failure));
+        else p.resolve(msg.result);
       });
     });
-    return pronto;
+    return ready;
   }
 
-  async function matar() {
+  async function kill() {
     const w = worker;
     worker = null;
-    pronto = null;
+    ready = null;
     if (w) await w.terminate();
   }
 
   return {
-    get versao() {
-      return versao;
+    get version() {
+      return version;
     },
-    /** @returns resultado do harness, ou {tempoEsgotado:true} */
-    async executar(pedido, { tempoMs = 10000 } = {}) {
-      if (!worker) iniciar();
-      await pronto;
+    /** @returns the harness result, or {timedOut:true} */
+    async execute(request, { timeoutMs = 10000 } = {}) {
+      if (!worker) init();
+      await ready;
       const id = ++seq;
       return new Promise((resolve, reject) => {
         const timer = setTimeout(async () => {
-          pendentes.delete(id);
-          await matar();
-          resolve({ tempoEsgotado: true });
-        }, tempoMs);
-        pendentes.set(id, { resolve, reject, timer });
-        worker.postMessage({ id, pedido });
+          pending.delete(id);
+          await kill();
+          resolve({ timedOut: true });
+        }, timeoutMs);
+        pending.set(id, { resolve, reject, timer });
+        worker.postMessage({ id, request });
       });
     },
-    encerrar: matar,
+    close: kill,
   };
 }

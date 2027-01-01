@@ -1,132 +1,126 @@
-// Cobertura do harness em Python. O c8 só mede JavaScript, então aqui o próprio Pyodide conta as linhas
-// executadas de src/py/harness.py enquanto roda os casos abaixo (test/apoio/medir_harness.py).
+// Coverage of the Python harness. c8 only measures JavaScript, so here Pyodide itself counts the lines
+// of src/py/harness.py that run while it goes through the cases below (test/support/measure_harness.py).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { loadPyodide } from 'pyodide';
 
-const LIMITE = 99;
-const ler = caminho => readFileSync(new URL(caminho, import.meta.url), 'utf8');
-const chamada = (codigo, expressao, esperado) => ({ codigo, chamada: expressao, esperado });
-const igual = r => r.chamada.iguais;
+const LIMIT = 99;
+const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+const call = (code, expression, expected) => ({ code, call: expression, expected });
+const isEqual = r => r.call.equal;
 
-/** [pedido, conferência do resultado] */
-const CASOS = {
+/** [request, check of the result] */
+const CASES = {
   'print, input e aviso': [
     {
-      codigo:
-        'import sys\nn = input("Nome: ")\nprint("Oi", n)\nprint("x", file=sys.stderr)\nsys.stdout.flush()\nprint(sys.stdout.writable())',
-      entradas: ['Ana'],
+      code: 'import sys\nn = input("Nome: ")\nprint("Oi", n)\nprint("x", file=sys.stderr)\nsys.stdout.flush()\nprint(sys.stdout.writable())',
+      inputs: ['Ana'],
     },
     r => {
-      assert.equal(r.saida, 'Oi Ana\nTrue\n');
+      assert.equal(r.output, 'Oi Ana\nTrue\n');
       assert.deepEqual(
-        r.eventos.map(e => e[0]),
-        ['pergunta', 'entrada', 'saida', 'aviso', 'saida']
+        r.events.map(e => e[0]),
+        ['prompt', 'input', 'output', 'stderr', 'output']
       );
-      assert.equal(r.entradas_usadas, 1);
+      assert.equal(r.inputs_used, 1);
     },
   ],
-  'eventos ao vivo': [
-    { codigo: 'print("vivo")', aoVivo: true },
-    r => assert.deepEqual([r.saida, r.eventos], ['vivo\n', []]),
+  'live events': [{ code: 'print("vivo")', live: true }, r => assert.deepEqual([r.output, r.events], ['vivo\n', []])],
+  'input without a line': [{ code: 'input()' }, r => assert.equal(r.error.type, 'EOFError')],
+  'write only accepts text': [
+    { code: 'import sys\nsys.stdout.write(1)' },
+    r => assert.deepEqual([r.error.type, r.error.line], ['TypeError', 2]),
   ],
-  'input sem linha': [{ codigo: 'input()' }, r => assert.equal(r.erro.tipo, 'EOFError')],
-  'write só aceita texto': [
-    { codigo: 'import sys\nsys.stdout.write(1)' },
-    r => assert.deepEqual([r.erro.tipo, r.erro.linha], ['TypeError', 2]),
+  'exit() is not an error': [{ code: 'print(1)\nexit()' }, r => assert.deepEqual([r.output, r.error], ['1\n', null])],
+  'endless output': [
+    { code: 'while True:\n    try:\n        print("x" * 5000)\n    except Exception:\n        pass' },
+    r => assert.equal(r.output_truncated, true),
   ],
-  'exit() não é erro': [{ codigo: 'print(1)\nexit()' }, r => assert.deepEqual([r.saida, r.erro], ['1\n', null])],
-  'saída sem fim': [
-    { codigo: 'while True:\n    try:\n        print("x" * 5000)\n    except Exception:\n        pass' },
-    r => assert.equal(r.saida_cortada, true),
+  'syntax error': [
+    { code: 'x = 1\nprint("oi"' },
+    r => assert.deepEqual([r.error.type, r.error.line, r.error.phase], ['SyntaxError', 2, 'program']),
   ],
-  'erro de sintaxe': [
-    { codigo: 'x = 1\nprint("oi"' },
-    r => assert.deepEqual([r.erro.tipo, r.erro.linha, r.erro.fase], ['SyntaxError', 2, 'programa']),
+  'syntax error in another text': [
+    { code: 'x = 1\nint(eval("1 +"))' },
+    r => assert.deepEqual([r.error.type, r.error.line], ['SyntaxError', 2]),
   ],
-  'erro de sintaxe em outro texto': [
-    { codigo: 'x = 1\nint(eval("1 +"))' },
-    r => assert.deepEqual([r.erro.tipo, r.erro.linha], ['SyntaxError', 2]),
-  ],
-  'erro dentro de função aponta a linha mais funda': [
-    { codigo: 'def f():\n    return 1 / 0\nf()' },
+  'an error inside a function points to the deepest line': [
+    { code: 'def f():\n    return 1 / 0\nf()' },
     r => {
-      assert.equal(r.erro.linha, 2);
-      assert.match(r.erro.texto, /Traceback[\s\S]*line 3[\s\S]*line 2/);
+      assert.equal(r.error.line, 2);
+      assert.match(r.error.text, /Traceback[\s\S]*line 3[\s\S]*line 2/);
     },
   ],
-  'exceção do aluno com __str__ defeituoso': [
-    { codigo: 'class E(Exception):\n    def __str__(self):\n        return 42\nraise E()' },
-    r => assert.deepEqual([r.erro.tipo, r.erro.mensagem, r.erro.linha], ['E', '', 4]),
+  'student exception with a faulty __str__': [
+    { code: 'class E(Exception):\n    def __str__(self):\n        return 42\nraise E()' },
+    r => assert.deepEqual([r.error.type, r.error.message, r.error.line], ['E', '', 4]),
   ],
-  'exceção que o traceback não consegue descrever': [
-    { codigo: 'class E(ExceptionGroup):\n    exceptions = 5\nraise E("grupo", [ValueError()])' },
+  'exception that the traceback cannot describe': [
+    { code: 'class E(ExceptionGroup):\n    exceptions = 5\nraise E("grupo", [ValueError()])' },
     r => {
-      assert.match(r.erro.texto, /^E: grupo/);
-      assert.equal(r.erro.linha, 3);
+      assert.match(r.error.text, /^E: grupo/);
+      assert.equal(r.error.line, 3);
     },
   ],
-  'arquivos e semente': [
+  'files and seed': [
     {
-      codigo: 'import random\nopen("b.txt", "w").write(open("a.txt").read() * 2)\nprint(random.random())',
-      arquivos: { '../a.txt': 'oi' },
-      arquivosEsperados: ['b.txt', 'nada.txt'],
-      semente: 1,
+      code: 'import random\nopen("b.txt", "w").write(open("a.txt").read() * 2)\nprint(random.random())',
+      files: { '../a.txt': 'oi' },
+      expectedFiles: ['b.txt', 'nada.txt'],
+      seed: 1,
     },
     r => {
-      assert.deepEqual(r.arquivos, { 'b.txt': 'oioi', 'nada.txt': null });
-      assert.equal(r.saida, '0.13436424411240122\n');
+      assert.deepEqual(r.files, { 'b.txt': 'oioi', 'nada.txt': null });
+      assert.equal(r.output, '0.13436424411240122\n');
     },
   ],
-  'retorno igual': [
-    chamada('def f():\n    return [1, (2.0, "a"), {"k": None}]', 'f()', '[1, (2, "a"), {"k": None}]'),
-    r => assert.equal(igual(r), true),
+  'equal return value': [
+    call('def f():\n    return [1, (2.0, "a"), {"k": None}]', 'f()', '[1, (2, "a"), {"k": None}]'),
+    r => assert.equal(isEqual(r), true),
   ],
-  'inteiros diferentes': [chamada('', '1', '2'), r => assert.equal(igual(r), false)],
-  'True não é 1': [chamada('', '1', 'True'), r => assert.equal(igual(r), false)],
-  'dicionário com chave a mais': [chamada('', '{"a": 1, "b": 2}', '{"a": 1}'), r => assert.equal(igual(r), false)],
-  'retorno comprido é encurtado': [
-    chamada('', '"x" * 9999', '"y"'),
+  'different integers': [call('', '1', '2'), r => assert.equal(isEqual(r), false)],
+  'True is not 1': [call('', '1', 'True'), r => assert.equal(isEqual(r), false)],
+  'dictionary with an extra key': [call('', '{"a": 1, "b": 2}', '{"a": 1}'), r => assert.equal(isEqual(r), false)],
+  'a long return value is shortened': [
+    call('', '"x" * 9999', '"y"'),
     r => {
-      assert.equal(r.chamada.retorno.length, 2001);
-      assert.ok(r.chamada.retorno.endsWith('…'));
+      assert.equal(r.call.returned.length, 2001);
+      assert.ok(r.call.returned.endsWith('…'));
     },
   ],
-  'retorno sem repr': [
-    chamada('class A:\n    def __repr__(self):\n        raise ValueError', 'A()', '1'),
-    r => assert.equal(r.chamada.retorno, '<valor sem representação>'),
+  'return value without repr': [
+    call('class A:\n    def __repr__(self):\n        raise ValueError', 'A()', '1'),
+    r => assert.equal(r.call.returned, '<valor sem representação>'),
   ],
-  'exit() na chamada': [
-    chamada('def f():\n    exit()', 'f()', '1'),
-    r => assert.deepEqual(r.chamada, { retorno: '', esperado: '1', iguais: false }),
+  'exit() in the call': [
+    call('def f():\n    exit()', 'f()', '1'),
+    r => assert.deepEqual(r.call, { returned: '', expected: '1', equal: false }),
   ],
-  'saída sem fim na chamada': [
-    chamada('def f():\n    while True:\n        print("x" * 5000)', 'f()', '1'),
-    r => assert.equal(r.saida_cortada, true),
+  'endless output in the call': [
+    call('def f():\n    while True:\n        print("x" * 5000)', 'f()', '1'),
+    r => assert.equal(r.output_truncated, true),
   ],
-  'erro na chamada': [
-    chamada('', 'nada()', '1'),
-    r => assert.deepEqual([r.erro.tipo, r.erro.fase], ['NameError', 'chamada']),
+  'error in the call': [
+    call('', 'nada()', '1'),
+    r => assert.deepEqual([r.error.type, r.error.phase], ['NameError', 'call']),
   ],
 };
 
-test(`harness: cada caso devolve o resultado certo e pelo menos ${LIMITE}% das linhas rodam`, async t => {
+test(`harness: each case returns the right result and at least ${LIMIT}% of the lines run`, async t => {
   const py = await loadPyodide();
-  py.globals.set('fonte', ler('../src/py/harness.py'));
-  py.globals.set('pedidos', JSON.stringify(Object.values(CASOS).map(([pedido]) => pedido)));
-  py.runPython(ler('./apoio/medir_harness.py'));
-  const { total, faltando, resultados, eventos } = JSON.parse(py.globals.get('relatorio'));
-  for (const [i, [nome, [, conferir]]] of Object.entries(CASOS).entries())
-    await t.test(nome, () => conferir(resultados[i]));
-  assert.deepEqual(eventos, [
-    ['saida', 'vivo'],
-    ['saida', '\n'],
+  py.globals.set('source', read('../src/py/harness.py'));
+  py.globals.set('requests', JSON.stringify(Object.values(CASES).map(([request]) => request)));
+  py.runPython(read('./support/measure_harness.py'));
+  const { total, missing, results, events } = JSON.parse(py.globals.get('report'));
+  for (const [i, [name, [, validate]]] of Object.entries(CASES).entries())
+    await t.test(name, () => validate(results[i]));
+  assert.deepEqual(events, [
+    ['output', 'vivo'],
+    ['output', '\n'],
   ]);
-  const pct = ((total - faltando.length) / total) * 100;
-  t.diagnostic(
-    `src/py/harness.py: ${pct.toFixed(2)}% das ${total} linhas; faltando: ${faltando.join(', ') || 'nenhuma'}`
-  );
-  assert.ok(total > 100, `linhas demais ficaram de fora da conta: ${total}`);
-  assert.ok(pct >= LIMITE, `cobertura do harness em ${pct.toFixed(2)}%; linhas sem teste: ${faltando.join(', ')}`);
+  const pct = ((total - missing.length) / total) * 100;
+  t.diagnostic(`src/py/harness.py: ${pct.toFixed(2)}% of the ${total} lines; missing: ${missing.join(', ') || 'none'}`);
+  assert.ok(total > 100, `too many lines were left out of the count: ${total}`);
+  assert.ok(pct >= LIMIT, `harness coverage at ${pct.toFixed(2)}%; untested lines: ${missing.join(', ')}`);
 });

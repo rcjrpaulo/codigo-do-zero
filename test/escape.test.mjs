@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { esc, urlSegura, jsonParaHtml } from '../src/js/nucleo/escape.js';
-import { realcarPython, tokenizarPython } from '../src/js/nucleo/realce.js';
+import { esc, safeUrl, jsonForHtml } from '../src/js/core/escape.js';
+import { highlightPython, tokenizePython } from '../src/js/core/highlight.js';
 
-test('esc escapa tudo o que pode virar HTML ou sair de um atributo', () => {
+test('esc escapes everything that could become HTML or break out of an attribute', () => {
   assert.equal(esc('<img src=x onerror=alert(1)>'), '&lt;img src=x onerror=alert(1)&gt;');
   assert.equal(esc(`"aspas" & 'apóstrofo'`), '&quot;aspas&quot; &amp; &#39;apóstrofo&#39;');
   assert.equal(esc(null), '');
@@ -11,15 +11,15 @@ test('esc escapa tudo o que pode virar HTML ou sair de um atributo', () => {
   assert.equal(esc(42), '42');
 });
 
-test('urlSegura aceita só caminhos internos, âncoras, http(s) e mailto', () => {
-  assert.equal(urlSegura('/python/'), '/python/');
-  assert.equal(urlSegura('#ancora'), '#ancora');
-  assert.equal(urlSegura('https://docs.python.org/pt-br/3/'), 'https://docs.python.org/pt-br/3/');
-  assert.equal(urlSegura('mailto:a@b.com'), 'mailto:a@b.com');
+test('safeUrl accepts only internal paths, anchors, http(s) and mailto', () => {
+  assert.equal(safeUrl('/python/'), '/python/');
+  assert.equal(safeUrl('#ancora'), '#ancora');
+  assert.equal(safeUrl('https://docs.python.org/pt-br/3/'), 'https://docs.python.org/pt-br/3/');
+  assert.equal(safeUrl('mailto:a@b.com'), 'mailto:a@b.com');
 });
 
-test('urlSegura rejeita javascript:, data:, URL sem esquema e truques com espaço ou controle', () => {
-  for (const ruim of [
+test('safeUrl rejects javascript:, data:, URLs without a scheme and tricks with spaces or control characters', () => {
+  for (const bad of [
     'javascript:alert(1)',
     'JaVaScRiPt:alert(1)',
     ' javascript:alert(1)',
@@ -39,46 +39,48 @@ test('urlSegura rejeita javascript:, data:, URL sem esquema e truques com espaç
     '\u0000/python/',
     'python/',
   ]) {
-    assert.equal(urlSegura(ruim), null, `deveria rejeitar ${JSON.stringify(ruim)}`);
+    assert.equal(safeUrl(bad), null, `should reject ${JSON.stringify(bad)}`);
   }
 });
 
-test('jsonParaHtml não deixa fechar a tag <script> nem abrir comentário', () => {
-  const html = jsonParaHtml({ a: '</script><script>alert(1)</script>', b: '<!--', c: '\u2028' });
+test('jsonForHtml does not allow closing the <script> tag or opening a comment', () => {
+  const html = jsonForHtml({ a: '</script><script>alert(1)</script>', b: '<!--', c: '\u2028' });
   assert.ok(!html.includes('</script>'));
   assert.ok(!html.includes('<!--'));
   assert.ok(!html.includes('<'));
   assert.deepEqual(JSON.parse(html), { a: '</script><script>alert(1)</script>', b: '<!--', c: '\u2028' });
 });
 
-test('realce de sintaxe escapa o código do autor e só gera spans conhecidos', () => {
-  const html = realcarPython('print("<img src=x onerror=alert(1)>")  # </pre><script>x</script>\nx = 1 < 2 and y > 3');
+test('syntax highlighting escapes the author code and only generates known spans', () => {
+  const html = highlightPython(
+    'print("<img src=x onerror=alert(1)>")  # </pre><script>x</script>\nx = 1 < 2 and y > 3'
+  );
   assert.ok(!/<(?!\/?span\b)/.test(html), html);
   assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'));
   for (const m of html.matchAll(/<span class="([^"]*)">/g)) assert.match(m[1], /^t-(kw|str|com|num|fn|bi)$/);
 });
 
-test('tokenizador reconstrói o código original sem perder caracteres', () => {
-  const codigo = 'def soma(a, b):\n    """doc"""\n    return a + b  # comentário\nprint(f"{soma(1, 2.5)}")\n';
+test('the tokenizer rebuilds the original code without losing characters', () => {
+  const code = 'def soma(a, b):\n    """doc"""\n    return a + b  # comentário\nprint(f"{soma(1, 2.5)}")\n';
   assert.equal(
-    tokenizarPython(codigo)
+    tokenizePython(code)
       .map(t => t.v)
       .join(''),
-    codigo
+    code
   );
 });
 
-test('tokenizador: comentário no fim, aspas escapadas ou sem fechar, texto vazio', () => {
-  const tipos = c => tokenizarPython(c).map(p => [p.t, p.v]);
-  assert.deepEqual(tipos('# fim'), [['com', '# fim']]);
-  assert.deepEqual(tipos('"a\\"b"'), [['str', '"a\\"b"']]);
-  assert.deepEqual(tipos('"aberta\nx'), [
+test('tokenizer: comment at the end, escaped or unclosed quotes, empty text', () => {
+  const types = c => tokenizePython(c).map(p => [p.t, p.v]);
+  assert.deepEqual(types('# fim'), [['com', '# fim']]);
+  assert.deepEqual(types('"a\\"b"'), [['str', '"a\\"b"']]);
+  assert.deepEqual(types('"aberta\nx'), [
     ['str', '"aberta'],
     ['txt', '\nx'],
   ]);
-  assert.deepEqual(tipos("'''sem fim\n\\"), [['str', "'''sem fim\n\\"]]);
-  assert.deepEqual(tipos(''), []);
-  assert.deepEqual(tipos('def f'), [
+  assert.deepEqual(types("'''sem fim\n\\"), [['str', "'''sem fim\n\\"]]);
+  assert.deepEqual(types(''), []);
+  assert.deepEqual(types('def f'), [
     ['kw', 'def'],
     ['txt', ' '],
     ['fn', 'f'],

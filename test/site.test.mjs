@@ -1,170 +1,170 @@
-// Build e check de ponta a ponta, com um conteúdo pequeno (test/apoio/mini-site.mjs).
+// End-to-end build and check, with a small content (test/support/mini-site.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { construir, rodarScript, CURSO_COMPLETO, LIGADO } from './apoio/mini-site.mjs';
+import { buildSite, runScript, FULL_COURSE, ENABLED } from './support/mini-site.mjs';
 
-const site = construir('padrao');
+const site = buildSite('default');
 
-test('build: gera páginas, mapa do curso, sitemap e avisa que falta e-mail de contato', () => {
-  assert.equal(site.codigo, 0, site.texto);
+test('build: generates pages, course map, sitemap and warns that the contact e-mail is missing', () => {
+  assert.equal(site.code, 0, site.text);
   assert.match(
-    site.texto,
-    /aulas publicadas: 2 de 4 \| exercícios de aula: 4 \| extras: 4 \| erros: 2 \| guias: 2 \| termos: 2/
+    site.text,
+    /published lessons: 2 of 4 \| lesson exercises: 4 \| extras: 4 \| errors: 2 \| guides: 2 \| terms: 2/
   );
-  assert.match(site.texto, /"emailContato" está vazio/);
-  assert.ok(!existsSync(join(site.pasta, '.well-known/security.txt')));
-  const versao = /versão ([0-9a-f]{10})/.exec(site.texto)[1];
-  const mapa = JSON.parse(site.ler(`assets/v-${versao}/dados/curso.json`));
+  assert.match(site.text, /"contactEmail" is empty/);
+  assert.ok(!existsSync(join(site.dir, '.well-known/security.txt')));
+  const version = /version ([0-9a-f]{10})/.exec(site.text)[1];
+  const courseMap = JSON.parse(site.read(`assets/v-${version}/data/course.json`));
   assert.deepEqual(
-    mapa.modulos[0].aulas.map(a => [a.slug, a.publicada, a.exercicios]),
+    courseMap.modules[0].lessons.map(a => [a.slug, a.published, a.exercises]),
     [
       ['erros-sao-normais', true, ['erros-sao-normais.dobro', 'erros-sao-normais.funcao']],
       ['segunda-aula', true, ['segunda-aula.arquivo', 'segunda-aula.ultimo']],
       ['aula-em-breve', false, []],
     ]
   );
-  assert.match(site.ler('sitemap.xml'), /guias\/depois\/<\/loc><lastmod>2026-12-29<\/lastmod>/);
-  assert.ok(!site.ler('sitemap.xml').includes('404'));
+  assert.match(site.read('sitemap.xml'), /guias\/depois\/<\/loc><lastmod>2026-12-29<\/lastmod>/);
+  assert.ok(!site.read('sitemap.xml').includes('404'));
 });
 
-test('build: exemplos já saem com a saída real, o erro explicado e o código escapado', () => {
-  const aula = site.pagina('python/erros-sao-normais');
-  assert.match(aula, /<pre class="saida">Olá\n<\/pre>/);
-  assert.match(aula, /O Python não conhece o nome &quot;nome&quot;/);
-  assert.match(aula, /href="\/codigo-do-zero\/erros-do-python\/nameerror\/">Entenda o NameError/);
-  assert.match(aula, /Nome: <span class="digitado">Ana\n<\/span>Oi Ana\n<span class="aviso-saida">cuidado\n<\/span>/);
-  assert.match(aula, /este programa não mostra nada na tela/);
-  assert.match(aula, /<figcaption>Saída esperada<\/figcaption>/);
-  assert.match(aula, /codigo-puro"><code>&lt;b&gt;puro&lt;\/b&gt;/);
-  assert.ok(aula.includes('# Escreva aqui o seu código'));
-  const segunda = site.pagina('python/segunda-aula');
-  assert.match(segunda, /A saída precisa conter/);
-  assert.match(segunda, /Arquivo <code>total\.txt<\/code> no final/);
-  assert.match(segunda, /Você chegou à última aula publicada/);
+test('build: examples already come with the real output, the explained error and the escaped code', () => {
+  const lesson = site.page('python/erros-sao-normais');
+  assert.match(lesson, /<pre class="output">Olá\n<\/pre>/);
+  assert.match(lesson, /O Python não conhece o nome &quot;nome&quot;/);
+  assert.match(lesson, /href="\/codigo-do-zero\/erros-do-python\/nameerror\/">Entenda o NameError/);
+  assert.match(lesson, /Nome: <span class="typed">Ana\n<\/span>Oi Ana\n<span class="output-stderr">cuidado\n<\/span>/);
+  assert.match(lesson, /este programa não mostra nada na tela/);
+  assert.match(lesson, /<figcaption>Saída esperada<\/figcaption>/);
+  assert.match(lesson, /plain-code"><code>&lt;b&gt;puro&lt;\/b&gt;/);
+  assert.ok(lesson.includes('# Escreva aqui o seu código'));
+  const second = site.page('python/segunda-aula');
+  assert.match(second, /A saída precisa conter/);
+  assert.match(second, /Arquivo <code>total\.txt<\/code> no final/);
+  assert.match(second, /Você chegou à última aula publicada/);
 });
 
-test('build: mapa do curso marca o que está em breve; exercícios saem do mais fácil para o mais difícil', () => {
-  const mapa = site.pagina('python');
-  assert.match(mapa, /modulo-em-breve" id="modulo-colecoes"/);
+test('build: the course map marks what is coming soon; exercises go from the easiest to the hardest', () => {
+  const courseMap = site.page('python');
+  assert.match(courseMap, /module-coming-soon" id="modulo-colecoes"/);
   assert.match(
-    mapa,
-    /em-breve"><span class="aula-n" aria-hidden="true">03<\/span><span class="aula-titulo">Aula em breve/
+    courseMap,
+    /coming-soon"><span class="lesson-n" aria-hidden="true">03<\/span><span class="lesson-title">Aula em breve/
   );
-  const lista = site.pagina('exercicios-de-python-resolvidos');
-  const ordem = [...lista.matchAll(/data-extra="extra\.([^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(ordem, ['facil-extra', 'outro-facil', 'dobro-extra', 'com-dicionario']);
-  assert.ok(!lista.includes('id="vazio"'), 'assunto sem exercício não aparece');
+  const list = site.page('exercicios-de-python-resolvidos');
+  const order = [...list.matchAll(/data-extra="extra\.([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(order, ['facil-extra', 'outro-facil', 'dobro-extra', 'com-dicionario']);
+  assert.ok(!list.includes('id="vazio"'), 'a topic without exercises does not show up');
   assert.match(
-    site.pagina('exercicios-de-python-resolvidos/facil-extra'),
+    site.page('exercicios-de-python-resolvidos/facil-extra'),
     /ensinado no módulo <a [^>]*#modulo-condicoes/
   );
-  assert.match(site.pagina('exercicios-de-python-resolvidos/com-dicionario'), /Está começando agora\?/);
-  assert.match(site.pagina('glossario'), /letra-a[\s\S]*Árvore[\s\S]*letra-v[\s\S]*Variável/);
+  assert.match(site.page('exercicios-de-python-resolvidos/com-dicionario'), /Está começando agora\?/);
+  assert.match(site.page('glossario'), /letra-a[\s\S]*Árvore[\s\S]*letra-v[\s\S]*Variável/);
 });
 
-test('build com monetização: anúncio, Pix, afiliados e privacidade só aparecem quando configurados', () => {
-  const ligado = construir('ligado', { config: LIGADO, conteudo: CURSO_COMPLETO });
-  assert.equal(ligado.codigo, 0, ligado.texto);
-  const inicio = ligado.ler('index.html');
-  assert.match(inicio, /corrigidos automaticamente\.<\/p>/, 'sem aula em breve, a frase termina ali');
-  assert.match(inicio, /<p class="nota">1 aula<\/p>/);
-  const guias = ligado.pagina('guias');
-  assert.match(guias, /<aside class="ad-slot" data-ad-slot="1234567890" aria-label="Publicidade" hidden>/);
+test('build with monetization: ads, Pix, affiliates and privacy only show up when configured', () => {
+  const enabled = buildSite('enabled', { config: ENABLED, content: FULL_COURSE });
+  assert.equal(enabled.code, 0, enabled.text);
+  const start = enabled.read('index.html');
+  assert.match(start, /corrigidos automaticamente\.<\/p>/, 'without an upcoming lesson, the sentence ends there');
+  assert.match(start, /<p class="note">1 aula<\/p>/);
+  const guides = enabled.page('guias');
+  assert.match(guides, /<aside class="ad-slot" data-ad-slot="1234567890" aria-label="Publicidade" hidden>/);
   assert.match(
-    guias,
-    /rel="sponsored noopener noreferrer"[^>]*>Livro X<\/a> <span class="selo-afiliado">link de afiliado<\/span><br><span class="nota">Um livro\./
+    guides,
+    /rel="sponsored noopener noreferrer"[^>]*>Livro X<\/a> <span class="badge-affiliate">link de afiliado<\/span><br><span class="note">Um livro\./
   );
-  assert.match(guias, /data-abrir-consentimento/);
-  assert.match(guias, /data-ads="ca-pub-1234567890123456" data-ads-npa data-ga="G-ABCDE12345"/);
-  assert.ok(!guias.includes('<script src="https://'), 'nenhum script de terceiro no HTML');
-  assert.match(ligado.pagina('sobre'), /id="pix-chave">contato@exemplo\.com/);
-  assert.match(ligado.pagina('privacidade'), /Google AdSense/);
-  assert.match(ligado.pagina('contato'), /mailto:contato@exemplo\.com/);
-  assert.match(ligado.ler('.well-known/security.txt'), /^Contact: mailto:contato@exemplo\.com/);
-  assert.equal(rodarScript('check.mjs', ligado.env).codigo, 0);
-  const semNada = site.pagina('guias');
-  assert.ok(!/ad-slot|afiliado|data-abrir-consentimento|data-ads|data-ga/.test(semNada));
+  assert.match(guides, /data-open-consent/);
+  assert.match(guides, /data-ads="ca-pub-1234567890123456" data-ads-npa data-ga="G-ABCDE12345"/);
+  assert.ok(!guides.includes('<script src="https://'), 'no third-party script in the HTML');
+  assert.match(enabled.page('sobre'), /id="pix-chave">contato@exemplo\.com/);
+  assert.match(enabled.page('privacidade'), /Google AdSense/);
+  assert.match(enabled.page('contato'), /mailto:contato@exemplo\.com/);
+  assert.match(enabled.read('.well-known/security.txt'), /^Contact: mailto:contato@exemplo\.com/);
+  assert.equal(runScript('check.mjs', enabled.env).code, 0);
+  const withNothing = site.page('guias');
+  assert.ok(!/ad-slot|afiliado|data-open-consent|data-ads|data-ga/.test(withNothing));
 });
 
-test('build mínimo: domínio próprio, sem erros, guias nem glossário; anúncio sem e-mail gera alerta', () => {
-  const nada = {
-    'erros/nameerror.md': null,
-    'erros/typeerror.md': null,
-    'guias/como-instalar-o-python.md': null,
-    'guias/depois.md': null,
-    'glossario.md': null,
-    'exercicios/outro-facil.md': null,
-    'exercicios/dobro-extra.md': null,
+test('minimal build: custom domain, no errors, guides or glossary; ads without an e-mail raise a warning', () => {
+  const nothing = {
+    'errors/nameerror.md': null,
+    'errors/typeerror.md': null,
+    'guides/como-instalar-o-python.md': null,
+    'guides/depois.md': null,
+    'glossary.md': null,
+    'exercises/outro-facil.md': null,
+    'exercises/dobro-extra.md': null,
   };
-  const curso = JSON.stringify({
-    titulo: 'Python do Zero',
-    descricao: 'Curso de teste.',
-    modulos: [
-      { id: 'condicoes', titulo: 'Condições', descricao: 'Um.', aulas: ['erros-sao-normais', 'segunda-aula'] },
-      { id: 'outro', titulo: 'Outro', descricao: 'Dois.', aulas: ['aula-em-breve'] },
+  const course = JSON.stringify({
+    title: 'Python do Zero',
+    description: 'Curso de teste.',
+    modules: [
+      { id: 'condicoes', title: 'Condições', description: 'Um.', lessons: ['erros-sao-normais', 'segunda-aula'] },
+      { id: 'outro', title: 'Outro', description: 'Dois.', lessons: ['aula-em-breve'] },
     ],
   });
-  const r = construir('minimo', {
+  const r = buildSite('minimal', {
     config: {
       baseUrl: 'https://codigo.example',
       basePath: '',
-      adsenseClient: LIGADO.adsenseClient,
-      anunciosNaoPersonalizados: false,
+      adsenseClient: ENABLED.adsenseClient,
+      nonPersonalizedAds: false,
     },
-    conteudo: { ...nada, 'cursos/python/curso.json': curso, 'cursos/python/aulas/outra-em-breve.md': null },
+    content: { ...nothing, 'courses/python/course.json': course, 'courses/python/lessons/outra-em-breve.md': null },
   });
-  assert.equal(r.codigo, 0, r.texto);
-  assert.match(r.ler('index.html'), /Outra aula já está planejada/);
-  assert.match(r.texto, /SEM e-mail de contato\. Não publique assim/);
-  for (const p of ['erros-do-python', 'guias', 'glossario']) assert.ok(!existsSync(join(r.pasta, p)), p);
+  assert.equal(r.code, 0, r.text);
+  assert.match(r.read('index.html'), /Outra aula já está planejada/);
+  assert.match(r.text, /WITHOUT a contact e-mail\. Do not publish like this/);
+  for (const p of ['erros-do-python', 'guias', 'glossario']) assert.ok(!existsSync(join(r.dir, p)), p);
   assert.ok(
-    !r.pagina('python/erros-sao-normais').includes('Entenda o NameError'),
-    'sem link para página que não existe'
+    !r.page('python/erros-sao-normais').includes('Entenda o NameError'),
+    'no link to a page that does not exist'
   );
-  assert.match(r.pagina('sobre'), /<link rel="canonical" href="https:\/\/codigo\.example\/sobre\/">/);
-  assert.ok(!r.pagina('sobre').includes('data-ads-npa'));
-  assert.ok(!r.pagina('exercicios-de-python-resolvidos/facil-extra').includes('nível: Médio'));
+  assert.match(r.page('sobre'), /<link rel="canonical" href="https:\/\/codigo\.example\/sobre\/">/);
+  assert.ok(!r.page('sobre').includes('data-ads-npa'));
+  assert.ok(!r.page('exercicios-de-python-resolvidos/facil-extra').includes('nível: Médio'));
 });
 
-test('build: para com mensagem clara quando exemplo quebra, não termina ou quando há título repetido', () => {
-  const guia = (corpo, titulo = 'E depois') => ({
-    'guias/depois.md': `---\ntitulo: ${titulo}\ndescricao: Um guia usado apenas pelos testes automáticos do validador de conteúdo do site.\nresumo: Guia.\nordem: 2\natualizado: 2026-12-30\n---\n\nTexto.\n\n${corpo}`,
+test('build: stops with a clear message when an example breaks, never ends or when there is a repeated title', () => {
+  const guide = (body, title = 'E depois') => ({
+    'guides/depois.md': `---\ntitle: ${title}\ndescription: Um guia usado apenas pelos testes automáticos do validador de conteúdo do site.\nsummary: Guia.\norder: 2\nupdated: 2026-12-30\n---\n\nTexto.\n\n${body}`,
   });
-  const casos = [
-    [guia('```python\nprint(nao_existe)\n```\n'), /guias\/depois\.md:\d+: exemplo deu erro/],
-    [guia('```python erro\nprint(123)\n```\n'), /deveria dar erro e não deu/],
-    [guia('```python\nwhile True: pass\n```\n'), /exemplo demorou demais/],
-    [guia('', 'Como começar'), /titulo repetido em \/guias\/depois\//],
+  const cases = [
+    [guide('```python\nprint(nao_existe)\n```\n'), /guides\/depois\.md:\d+: the example raised an error/],
+    [guide('```python error\nprint(123)\n```\n'), /should raise an error and did not/],
+    [guide('```python\nwhile True: pass\n```\n'), /example took too long/],
+    [guide('', 'Como começar'), /title repeated in \/guias\/depois\//],
   ];
-  casos.forEach(([conteudo, esperado], i) => {
-    const r = construir(`quebrado-${i}`, { conteudo });
-    assert.equal(r.codigo, 1, r.texto);
-    assert.match(r.texto, esperado);
+  cases.forEach(([content, expected], i) => {
+    const r = buildSite(`broken-${i}`, { content });
+    assert.equal(r.code, 1, r.text);
+    assert.match(r.text, expected);
   });
 });
 
-test('check: aprova o site gerado e recusa quando a pasta não existe', () => {
-  const certo = rodarScript('check.mjs', site.env);
-  assert.equal(certo.codigo, 0, certo.texto);
-  assert.match(certo.texto, /Tudo certo/);
-  const semPasta = rodarScript('check.mjs', { SAIDA: 'test/.tmp/nao-existe' });
-  assert.equal(semPasta.codigo, 1);
-  assert.match(semPasta.texto, /Rode "npm run build" antes/);
+test('check: approves the generated site and refuses when the folder does not exist', () => {
+  const right = runScript('check.mjs', site.env);
+  assert.equal(right.code, 0, right.text);
+  assert.match(right.text, /All good/);
+  const withoutDir = runScript('check.mjs', { OUTPUT: 'test/.tmp/does-not-exist' });
+  assert.equal(withoutDir.code, 1);
+  assert.match(withoutDir.text, /Run "npm run build" first/);
 });
 
-test('check: encontra cada tipo de problema plantado no site', () => {
-  const r = construir('sabotado');
-  assert.equal(r.codigo, 0, r.texto);
-  const trocar = (arquivo, de, para) => {
-    const texto = r.ler(arquivo);
-    const novo = texto.replace(de, para);
-    assert.notEqual(novo, texto, `a sabotagem de ${arquivo} não pegou: ${de}`);
-    writeFileSync(join(r.pasta, arquivo), novo);
+test('check: finds each kind of problem planted in the site', () => {
+  const r = buildSite('sabotaged');
+  assert.equal(r.code, 0, r.text);
+  const swap = (file, from, to) => {
+    const text = r.read(file);
+    const updated = text.replace(from, to);
+    assert.notEqual(updated, text, `the sabotage of ${file} did not work: ${from}`);
+    writeFileSync(join(r.dir, file), updated);
   };
-  const noFim = (arquivo, html) => trocar(arquivo, '</main>', `${html}</main>`);
-  const [sobre, contato, termos, privacidade, progresso, glossario, guias, curso] = [
+  const atEnd = (file, html) => swap(file, '</main>', `${html}</main>`);
+  const [about, contact, terms, privacy, progress, glossary, guides, course] = [
     'sobre',
     'contato',
     'termos',
@@ -175,105 +175,105 @@ test('check: encontra cada tipo de problema plantado no site', () => {
     'python',
   ].map(p => `${p}/index.html`);
 
-  trocar(sobre, '<html lang="pt-BR"', '<html lang="en"');
-  trocar(sobre, /<title>[^<]*<\/title>/, '');
-  trocar(sobre, /<meta name="description"[^>]*>/, '');
-  trocar(sobre, /<meta property="og:image" [^>]*>/, '');
-  trocar(sobre, /<meta name="viewport"[^>]*>/, '');
-  trocar(sobre, /<meta name="referrer"[^>]*>/, '');
-  trocar(sobre, /<link rel="canonical"[^>]*>/, '<link rel="canonical" href="https://outro.example/">');
-  trocar(sobre, /<meta http-equiv="Content-Security-Policy"[^>]*>/, '');
-  noFim(sobre, '<h1>Outro</h1>');
-  trocar(contato, 'object-src &#39;none&#39;', 'object-src *');
-  trocar(
-    contato,
+  swap(about, '<html lang="pt-BR"', '<html lang="en"');
+  swap(about, /<title>[^<]*<\/title>/, '');
+  swap(about, /<meta name="description"[^>]*>/, '');
+  swap(about, /<meta property="og:image" [^>]*>/, '');
+  swap(about, /<meta name="viewport"[^>]*>/, '');
+  swap(about, /<meta name="referrer"[^>]*>/, '');
+  swap(about, /<link rel="canonical"[^>]*>/, '<link rel="canonical" href="https://outro.example/">');
+  swap(about, /<meta http-equiv="Content-Security-Policy"[^>]*>/, '');
+  atEnd(about, '<h1>Outro</h1>');
+  swap(contact, 'object-src &#39;none&#39;', 'object-src *');
+  swap(
+    contact,
     'script-src &#39;self&#39;',
     'script-src &#39;self&#39; &#39;unsafe-inline&#39; &#39;wasm-unsafe-eval&#39; https://cdn.example'
   );
-  trocar(contato, 'style-src &#39;self&#39;', 'style-src &#39;self&#39; &#39;unsafe-inline&#39;');
-  trocar('interpretador-python-online/index.html', ' &#39;wasm-unsafe-eval&#39;', '');
-  const titulo = /<title>[^<]*<\/title>/.exec(r.ler(guias))[0];
-  const descricao = /<meta name="description"[^>]*>/.exec(r.ler(guias))[0];
-  trocar(termos, /<title>[^<]*<\/title>/, titulo);
-  trocar(termos, /<meta name="description"[^>]*>/, descricao);
-  trocar(termos, /<h1[\s\S]*?<\/h1>/, '');
-  trocar(termos, /style-src .*?; (?=img-src)/, '');
-  noFim(
-    privacidade,
-    '<script>alert(1)</script><p style="color:red" onclick="x()">a</p><style>p{}</style><a href="javascript:alert(1)">x</a><script type="application/ld+json">{ruim</script>'
+  swap(contact, 'style-src &#39;self&#39;', 'style-src &#39;self&#39; &#39;unsafe-inline&#39;');
+  swap('interpretador-python-online/index.html', ' &#39;wasm-unsafe-eval&#39;', '');
+  const title = /<title>[^<]*<\/title>/.exec(r.read(guides))[0];
+  const description = /<meta name="description"[^>]*>/.exec(r.read(guides))[0];
+  swap(terms, /<title>[^<]*<\/title>/, title);
+  swap(terms, /<meta name="description"[^>]*>/, description);
+  swap(terms, /<h1[\s\S]*?<\/h1>/, '');
+  swap(terms, /style-src .*?; (?=img-src)/, '');
+  atEnd(
+    privacy,
+    '<script>alert(1)</script><p style="color:red" onclick="x()">a</p><style>p{}</style><a href="javascript:alert(1)">x</a><script type="application/ld+json">{bad</script>'
   );
-  noFim(
-    progresso,
+  atEnd(
+    progress,
     '<img src="https://fora.example/x.png"><a href="http://fora.example/">x</a><a>sem destino</a><a href="mailto:a@b.com">e</a>'
   );
-  noFim(
-    glossario,
+  atEnd(
+    glossary,
     '<a href="#nada">x</a><a href="#">topo</a><a href="/fora/">x</a><a href="/codigo-do-zero/nada/">x</a><a href="/codigo-do-zero/guias/#nada">x</a><a href="/codigo-do-zero/guias">ok</a>'
   );
-  trocar(curso, '<link rel="stylesheet"', '<link data-x rel="stylesheet"');
-  rmSync(join(r.pasta, 'robots.txt'));
-  renameSync(join(r.pasta, 'icone-192.png'), join(r.pasta, 'sw.js'));
-  writeFileSync(join(r.pasta, 'security.txt'), '');
-  trocar(
+  swap(course, '<link rel="stylesheet"', '<link data-x rel="stylesheet"');
+  rmSync(join(r.dir, 'robots.txt'));
+  renameSync(join(r.dir, 'icone-192.png'), join(r.dir, 'sw.js'));
+  writeFileSync(join(r.dir, 'security.txt'), '');
+  swap(
     'sitemap.xml',
     '</urlset>',
     '<url><loc>https://outro.example/</loc></url><url><loc>https://rcjrpaulo.github.io/codigo-do-zero/sumiu/</loc></url></urlset>'
   );
-  trocar('manifest.webmanifest', '"start_url": "/codigo-do-zero/"', '"start_url": "/"');
-  const versao = /versão ([0-9a-f]{10})/.exec(r.texto)[1];
+  swap('manifest.webmanifest', '"start_url": "/codigo-do-zero/"', '"start_url": "/"');
+  const version = /version ([0-9a-f]{10})/.exec(r.text)[1];
   writeFileSync(
-    join(r.pasta, `assets/v-${versao}/js/mapa.js`),
+    join(r.dir, `assets/v-${version}/js/course-map.js`),
     'x.innerHTML = y; navigator.serviceWorker.register("a"); alert(1);'
   );
 
-  const c = rodarScript('check.mjs', { ...r.env });
-  assert.equal(c.codigo, 1);
-  for (const esperado of [
-    `${sobre}: falta <!doctype html>`,
-    `${sobre}: sem <title>`,
-    `${sobre}: sem meta description`,
-    `${sobre}: falta og:image`,
-    `${sobre}: falta viewport`,
-    `${sobre}: falta meta referrer`,
-    `${sobre}: canonical "https://outro.example/"`,
-    `${sobre}: sem Content-Security-Policy`,
-    `${sobre}: precisa ter exatamente um <h1>`,
-    `${contato}: CSP sem object-src 'none'`,
-    `${contato}: script-src permissivo demais`,
-    `${contato}: 'wasm-unsafe-eval' presente em página sem Python`,
-    `${contato}: CSP libera domínio externo`,
-    `${contato}: style-src com 'unsafe-inline'`,
-    "interpretador-python-online/index.html: 'wasm-unsafe-eval' faltando",
-    `${termos}: precisa ter exatamente um <h1>`,
-    'título repetido',
-    'descrição repetida',
-    `${privacidade}: script em linha não permitido`,
-    `${privacidade}: atributo style em linha`,
-    `${privacidade}: <style> em linha`,
-    `${privacidade}: manipulador de evento em linha`,
-    `${privacidade}: URL com esquema perigoso`,
-    `${privacidade}: JSON-LD inválido`,
-    `${progresso}: recurso externo em <img>`,
-    `${progresso}: link externo sem rel`,
-    `${progresso}: link externo sem https`,
-    `${glossario}: âncora sem destino: #nada`,
-    `${glossario}: link interno fora do basePath: /fora/`,
-    `${glossario}: link quebrado: /codigo-do-zero/nada/`,
-    `${glossario}: âncora inexistente em guias/index.html: #nada`,
-    'robots.txt: arquivo obrigatório ausente',
-    'URL fora do baseUrl: https://outro.example/',
-    'URL sem página: https://rcjrpaulo.github.io/codigo-do-zero/sumiu/',
-    'ícone ausente: /codigo-do-zero/icone-192.png',
-    'start_url fora do basePath',
-    'há um service worker no site',
-    'uso de innerHTML',
-    'registro de service worker',
-    'uso de prompt/alert/confirm',
+  const c = runScript('check.mjs', { ...r.env });
+  assert.equal(c.code, 1);
+  for (const expected of [
+    `${about}: missing <!doctype html>`,
+    `${about}: no <title>`,
+    `${about}: no meta description`,
+    `${about}: missing og:image`,
+    `${about}: missing viewport`,
+    `${about}: missing meta referrer`,
+    `${about}: canonical "https://outro.example/"`,
+    `${about}: no Content-Security-Policy`,
+    `${about}: must have exactly one <h1>`,
+    `${contact}: CSP without object-src 'none'`,
+    `${contact}: script-src too permissive`,
+    `${contact}: 'wasm-unsafe-eval' present on a page without Python`,
+    `${contact}: CSP allows an external domain`,
+    `${contact}: style-src with 'unsafe-inline'`,
+    "interpretador-python-online/index.html: 'wasm-unsafe-eval' missing",
+    `${terms}: must have exactly one <h1>`,
+    'repeated title',
+    'repeated description',
+    `${privacy}: inline script not allowed`,
+    `${privacy}: inline style attribute`,
+    `${privacy}: inline <style>`,
+    `${privacy}: inline event handler`,
+    `${privacy}: URL with a dangerous scheme`,
+    `${privacy}: invalid JSON-LD`,
+    `${progress}: external resource in <img>`,
+    `${progress}: external link without rel`,
+    `${progress}: external link without https`,
+    `${glossary}: anchor without a target: #nada`,
+    `${glossary}: internal link outside the basePath: /fora/`,
+    `${glossary}: broken link: /codigo-do-zero/nada/`,
+    `${glossary}: anchor does not exist in guias/index.html: #nada`,
+    'robots.txt: required file is missing',
+    'URL outside the baseUrl: https://outro.example/',
+    'URL without a page: https://rcjrpaulo.github.io/codigo-do-zero/sumiu/',
+    'missing icon: /codigo-do-zero/icone-192.png',
+    'start_url outside the basePath',
+    'there is a service worker in the site',
+    'use of innerHTML',
+    'service worker registration',
+    'use of prompt/alert/confirm',
   ])
-    assert.ok(c.texto.includes(esperado), `faltou "${esperado}" em:\n${c.texto}`);
-  const comEmail = rodarScript('check.mjs', {
+    assert.ok(c.text.includes(expected), `missing "${expected}" in:\n${c.text}`);
+  const withEmail = runScript('check.mjs', {
     ...site.env,
-    SITE_CONFIG: r.env.SITE_CONFIG.replace('sabotado', 'ligado'),
+    SITE_CONFIG: r.env.SITE_CONFIG.replace('sabotaged', 'enabled'),
   });
-  assert.match(comEmail.texto, /security\.txt: deve existir se, e somente se/);
+  assert.match(withEmail.text, /security\.txt: must exist if, and only if/);
 });

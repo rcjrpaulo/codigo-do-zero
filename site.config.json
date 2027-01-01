@@ -1,12 +1,12 @@
 {
-  "nome": "Código do Zero",
+  "name": "Código do Zero",
   "baseUrl": "https://rcjrpaulo.github.io/codigo-do-zero",
   "basePath": "/codigo-do-zero",
-  "emailContato": "",
+  "contactEmail": "",
   "adsenseClient": "",
   "adsenseSlots": {},
-  "anunciosNaoPersonalizados": true,
+  "nonPersonalizedAds": true,
   "ga4Id": "",
-  "afiliados": {},
-  "pixChave": ""
+  "affiliates": {},
+  "pixKey": ""
 }

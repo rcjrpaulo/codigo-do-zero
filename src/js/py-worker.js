@@ -1,35 +1,35 @@
-// Web Worker (módulo): carrega o Pyodide do próprio site e executa o código do aluno.
-// Nada aqui toca a página: o worker só troca mensagens de texto/JSON com a aba.
+// Web Worker (module): loads Pyodide from the site itself and runs the student's code.
+// Nothing here touches the page: the worker only exchanges text/JSON messages with the tab.
 let pyodide = null;
-let executarJson = null;
-let idAtual = 0;
-let fila = [];
-let tamanho = 0;
-let ultimoEnvio = 0;
+let executeJson = null;
+let currentId = 0;
+let queue = [];
+let size = 0;
+let lastFlush = 0;
 
-function despejar() {
-  if (fila.length) {
-    self.postMessage({ tipo: 'eventos', id: idAtual, eventos: fila });
-    fila = [];
-    tamanho = 0;
+function flush() {
+  if (queue.length) {
+    self.postMessage({ type: 'events', id: currentId, events: queue });
+    queue = [];
+    size = 0;
   }
-  ultimoEnvio = Date.now();
+  lastFlush = Date.now();
 }
 
-// Chamado pelo Python a cada pedaço de saída. Junta e envia em lotes para não afogar a aba.
-function emitir(tipo, texto) {
-  const ultimo = fila[fila.length - 1];
-  if (ultimo && ultimo[0] === tipo) ultimo[1] += texto;
-  else fila.push([String(tipo), String(texto)]);
-  tamanho += texto.length;
-  if (tamanho > 4000 || Date.now() - ultimoEnvio > 80) despejar();
+// Called by Python for each piece of output. Joins and sends in batches so as not to flood the tab.
+function emit(type, text) {
+  const last = queue[queue.length - 1];
+  if (last && last[0] === type) last[1] += text;
+  else queue.push([String(type), String(text)]);
+  size += text.length;
+  if (size > 4000 || Date.now() - lastFlush > 80) flush();
 }
 
-// Depois que o Python carregou, o worker não precisa mais de rede nem de armazenamento.
-// Tirar essas funções do escopo é uma barreira a mais contra código colado de terceiros
-// (não é uma caixa-forte: veja "Código do aluno" em NOTAS.md).
-function fecharPortas() {
-  const nomes = [
+// Once Python has loaded, the worker no longer needs network or storage.
+// Removing these functions from the scope is one more barrier against code pasted from third parties
+// (it is not a vault: see "Student code" in NOTES.md).
+function closeDoors() {
+  const names = [
     'fetch',
     'XMLHttpRequest',
     'WebSocket',
@@ -45,50 +45,50 @@ function fecharPortas() {
     'BroadcastChannel',
     'importScripts',
   ];
-  for (const nome of nomes) {
-    for (let alvo = self; alvo; alvo = Object.getPrototypeOf(alvo)) {
+  for (const name of names) {
+    for (let target = self; target; target = Object.getPrototypeOf(target)) {
       try {
-        if (Object.hasOwn(alvo, nome))
-          Object.defineProperty(alvo, nome, { value: undefined, writable: false, configurable: false });
+        if (Object.hasOwn(target, name))
+          Object.defineProperty(target, name, { value: undefined, writable: false, configurable: false });
       } catch {
-        /* propriedade que o navegador não deixa trocar */
+        /* property that the browser does not let us change */
       }
     }
   }
 }
 
-async function preparar(config) {
-  self.postMessage({ tipo: 'carregando' });
+async function prepare(config) {
+  self.postMessage({ type: 'loading' });
   const { loadPyodide } = await import(`${config.pyodide}pyodide.mjs`);
   pyodide = await loadPyodide({ indexURL: config.pyodide });
-  const resposta = await fetch(config.harness);
-  if (!resposta.ok) throw new Error('não foi possível baixar o harness');
-  pyodide.runPython(await resposta.text());
-  executarJson = pyodide.globals.get('executar_json');
-  fecharPortas();
-  self.postMessage({ tipo: 'pronto' });
+  const answer = await fetch(config.harness);
+  if (!answer.ok) throw new Error('could not download the harness');
+  pyodide.runPython(await answer.text());
+  executeJson = pyodide.globals.get('execute_json');
+  closeDoors();
+  self.postMessage({ type: 'ready' });
 }
 
 self.onmessage = async ev => {
   const msg = ev.data;
   try {
-    if (!pyodide) await preparar(msg.config);
-    idAtual = msg.id;
-    if (msg.tipo === 'rodar') {
-      self.postMessage({ tipo: 'inicio', id: msg.id, indice: 0 });
-      ultimoEnvio = Date.now();
-      const texto = executarJson(JSON.stringify(msg.pedido), emitir);
-      despejar();
-      self.postMessage({ tipo: 'fim', id: msg.id, resultado: JSON.parse(texto) });
-    } else if (msg.tipo === 'testar') {
-      for (let i = 0; i < msg.pedidos.length; i += 1) {
-        self.postMessage({ tipo: 'inicio', id: msg.id, indice: i });
-        const texto = executarJson(JSON.stringify(msg.pedidos[i]));
-        self.postMessage({ tipo: 'teste', id: msg.id, indice: i, resultado: JSON.parse(texto) });
+    if (!pyodide) await prepare(msg.config);
+    currentId = msg.id;
+    if (msg.type === 'run') {
+      self.postMessage({ type: 'start', id: msg.id, index: 0 });
+      lastFlush = Date.now();
+      const text = executeJson(JSON.stringify(msg.request), emit);
+      flush();
+      self.postMessage({ type: 'end', id: msg.id, result: JSON.parse(text) });
+    } else if (msg.type === 'test') {
+      for (let i = 0; i < msg.requests.length; i += 1) {
+        self.postMessage({ type: 'start', id: msg.id, index: i });
+        const text = executeJson(JSON.stringify(msg.requests[i]));
+        self.postMessage({ type: 'testCase', id: msg.id, index: i, result: JSON.parse(text) });
       }
-      self.postMessage({ tipo: 'fim', id: msg.id });
+      self.postMessage({ type: 'end', id: msg.id });
     }
   } catch (e) {
-    self.postMessage({ tipo: 'falha', id: msg.id, mensagem: String(e && e.message ? e.message : e).slice(0, 300) });
+    self.postMessage({ type: 'failure', id: msg.id, message: String(e && e.message ? e.message : e).slice(0, 300) });
   }
 };

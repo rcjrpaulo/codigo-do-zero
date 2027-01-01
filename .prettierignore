@@ -1,11 +1,11 @@
-# Conteúdo: quem escreve decide a quebra de linha, e o build e o validador leem esses arquivos
-conteudo/
+# Content: whoever writes it decides the line breaks, and the build and the validator read these files
+content/
 *.md
 *.html
 
-# Gerados
+# Generated
 dist*/
 coverage/
 test/.tmp/
-.chrome-teste/
+.chrome-test/
 package-lock.json

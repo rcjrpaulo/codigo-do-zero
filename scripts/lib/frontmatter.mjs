@@ -1,124 +1,120 @@
-// Front matter: um subconjunto bem pequeno de YAML, de propósito.
-//   chave: valor            (texto; aspas duplas em volta são opcionais e removidas)
-//   chave:                  (lista)
+// Front matter: a very small subset of YAML, on purpose.
+//   key: value              (text; surrounding double quotes are optional and removed)
+//   key:                    (list)
 //     - item
-//     - outro item
-// Nada de objetos aninhados, âncoras ou múltiplas linhas. Qualquer coisa fora disso é erro.
+//     - another item
+// No nested objects, anchors or multi-line values. Anything beyond this is an error.
 
-export class ErroDeConteudo extends Error {
-  constructor(arquivo, mensagem, linha) {
-    super(`${arquivo}${linha ? `:${linha}` : ''}: ${mensagem}`);
-    this.arquivo = arquivo;
+export class ContentError extends Error {
+  constructor(file, message, line) {
+    super(`${file}${line ? `:${line}` : ''}: ${message}`);
+    this.file = file;
   }
 }
 
-function tirarAspas(v) {
+function stripQuotes(v) {
   const t = v.trim();
   if (t.length >= 2 && t.startsWith('"') && t.endsWith('"')) return t.slice(1, -1).replace(/\\"/g, '"');
   return t;
 }
 
-/** @returns {{meta: Record<string, string|string[]>, corpo: string, linhaDoCorpo: number}} */
-export function separarFrontMatter(texto, arquivo = '<texto>') {
-  const linhas = String(texto).replace(/\r\n?/g, '\n').split('\n');
-  if (linhas[0].trim() !== '---')
-    throw new ErroDeConteudo(arquivo, 'o arquivo precisa começar com uma linha "---" (front matter)', 1);
-  const fim = linhas.indexOf('---', 1);
-  if (fim === -1) throw new ErroDeConteudo(arquivo, 'front matter sem a linha "---" de fechamento', 1);
+/** @returns {{meta: Record<string, string|string[]>, body: string, bodyLine: number}} */
+export function splitFrontMatter(text, file = '<text>') {
+  const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+  if (lines[0].trim() !== '---')
+    throw new ContentError(file, 'the file must start with a "---" line (front matter)', 1);
+  const end = lines.indexOf('---', 1);
+  if (end === -1) throw new ContentError(file, 'front matter without the closing "---" line', 1);
   const meta = Object.create(null);
-  let listaAtual = null;
-  for (let i = 1; i < fim; i += 1) {
-    const linha = linhas[i];
-    if (linha.trim() === '' || linha.trim().startsWith('#')) continue;
-    const item = /^\s+-\s+(.*)$/.exec(linha);
+  let currentList = null;
+  for (let i = 1; i < end; i += 1) {
+    const line = lines[i];
+    if (line.trim() === '' || line.trim().startsWith('#')) continue;
+    const item = /^\s+-\s+(.*)$/.exec(line);
     if (item) {
-      if (!listaAtual) throw new ErroDeConteudo(arquivo, 'item de lista sem uma chave antes', i + 1);
-      const valor = tirarAspas(item[1]);
-      if (!valor) throw new ErroDeConteudo(arquivo, 'item de lista vazio', i + 1);
-      meta[listaAtual].push(valor);
+      if (!currentList) throw new ContentError(file, 'list item without a key before it', i + 1);
+      const value = stripQuotes(item[1]);
+      if (!value) throw new ContentError(file, 'empty list item', i + 1);
+      meta[currentList].push(value);
       continue;
     }
-    const par = /^([a-z][a-z0-9-]*):(.*)$/.exec(linha);
-    if (!par) throw new ErroDeConteudo(arquivo, `linha de front matter inválida: "${linha}"`, i + 1);
-    const [, chave, resto] = par;
-    if (chave in meta) throw new ErroDeConteudo(arquivo, `chave repetida no front matter: ${chave}`, i + 1);
-    if (resto.trim() === '') {
-      meta[chave] = [];
-      listaAtual = chave;
+    const par = /^([a-z][a-z0-9-]*):(.*)$/.exec(line);
+    if (!par) throw new ContentError(file, `invalid front matter line: "${line}"`, i + 1);
+    const [, key, rest] = par;
+    if (key in meta) throw new ContentError(file, `repeated front matter key: ${key}`, i + 1);
+    if (rest.trim() === '') {
+      meta[key] = [];
+      currentList = key;
     } else {
-      meta[chave] = tirarAspas(resto);
-      listaAtual = null;
+      meta[key] = stripQuotes(rest);
+      currentList = null;
     }
   }
-  return { meta: { ...meta }, corpo: linhas.slice(fim + 1).join('\n'), linhaDoCorpo: fim + 2 };
+  return { meta: { ...meta }, body: lines.slice(end + 1).join('\n'), bodyLine: end + 2 };
 }
 
-const recusarSe = (condicao, arquivo, mensagem) => {
-  if (condicao) throw new ErroDeConteudo(arquivo, mensagem);
+const refuseIf = (condition, file, message) => {
+  if (condition) throw new ContentError(file, message);
 };
 
-function dataExiste(texto) {
-  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto);
+function dateExists(text) {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
   if (!d) return false;
-  const [ano, mes, dia] = d.slice(1).map(Number);
-  const dt = new Date(Date.UTC(ano, mes - 1, dia));
-  return dt.getUTCMonth() === mes - 1 && dt.getUTCDate() === dia;
+  const [year, month, day] = d.slice(1).map(Number);
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day;
 }
 
-/** Um leitor por tipo de campo: confere o texto do front matter e devolve o valor já convertido. */
-const LEITORES = {
-  lista(valor, regra, chave, arquivo) {
-    recusarSe(!Array.isArray(valor), arquivo, `"${chave}" precisa ser uma lista (itens em linhas "  - item")`);
-    recusarSe(regra.min && valor.length < regra.min, arquivo, `"${chave}" precisa de pelo menos ${regra.min} item(ns)`);
-    return valor;
+/** One reader per field type: checks the front matter text and returns the converted value. */
+const READERS = {
+  list(value, rule, key, file) {
+    refuseIf(!Array.isArray(value), file, `"${key}" must be a list (items on lines "  - item")`);
+    refuseIf(rule.min && value.length < rule.min, file, `"${key}" needs at least ${rule.min} item(s)`);
+    return value;
   },
-  inteiro(valor, { min = -Infinity, max = Infinity }, chave, arquivo) {
-    recusarSe(!/^\d+$/.test(valor), arquivo, `"${chave}" precisa ser um número inteiro`);
-    const n = Number(valor);
-    recusarSe(n < min || n > max, arquivo, `"${chave}" precisa estar entre ${min} e ${max}`);
+  integer(value, { min = -Infinity, max = Infinity }, key, file) {
+    refuseIf(!/^\d+$/.test(value), file, `"${key}" must be an integer`);
+    const n = Number(value);
+    refuseIf(n < min || n > max, file, `"${key}" must be between ${min} and ${max}`);
     return n;
   },
-  opcoes(valor, regra, chave, arquivo) {
-    recusarSe(!regra.opcoes.includes(valor), arquivo, `"${chave}" precisa ser um destes: ${regra.opcoes.join(', ')}`);
-    return valor;
+  options(value, rule, key, file) {
+    refuseIf(!rule.options.includes(value), file, `"${key}" must be one of: ${rule.options.join(', ')}`);
+    return value;
   },
-  data(valor, regra, chave, arquivo) {
-    recusarSe(!dataExiste(valor), arquivo, `"${chave}" precisa ser uma data válida no formato AAAA-MM-DD`);
-    return valor;
+  date(value, rule, key, file) {
+    refuseIf(!dateExists(value), file, `"${key}" must be a valid date in the format YYYY-MM-DD`);
+    return value;
   },
-  texto(valor, regra, chave, arquivo) {
-    const tamanho = `"${chave}" tem ${valor.length} caracteres`;
-    recusarSe(regra.max && valor.length > regra.max, arquivo, `${tamanho}; o máximo é ${regra.max}`);
-    recusarSe(regra.min && valor.length < regra.min, arquivo, `${tamanho}; o mínimo é ${regra.min}`);
-    return valor;
+  text(value, rule, key, file) {
+    const size = `"${key}" has ${value.length} characters`;
+    refuseIf(rule.max && value.length > rule.max, file, `${size}; the maximum is ${rule.max}`);
+    refuseIf(rule.min && value.length < rule.min, file, `${size}; the minimum is ${rule.min}`);
+    return value;
   },
 };
 
 /**
- * Confere as chaves do front matter contra um esquema.
- * esquema: { chave: { tipo: 'texto'|'lista'|'inteiro'|'opcoes'|'data', obrigatorio?: bool, opcoes?: string[], max?: number, min?: number } }
+ * Checks the front matter keys against a schema.
+ * schema: { key: { type: 'text'|'list'|'integer'|'options'|'date', required?: bool, options?: string[], max?: number, min?: number } }
  */
-export function conferirMeta(meta, esquema, arquivo) {
-  for (const chave of Object.keys(meta)) {
-    recusarSe(
-      !Object.hasOwn(esquema, chave),
-      arquivo,
-      `chave desconhecida no front matter: "${chave}" (aceitas: ${Object.keys(esquema).join(', ')})`
+export function validateMeta(meta, schema, file) {
+  for (const key of Object.keys(meta)) {
+    refuseIf(
+      !Object.hasOwn(schema, key),
+      file,
+      `unknown front matter key: "${key}" (accepted: ${Object.keys(schema).join(', ')})`
     );
   }
-  const saida = {};
-  for (const [chave, regra] of Object.entries(esquema)) {
-    const valor = meta[chave];
-    if (valor === undefined) {
-      recusarSe(regra.obrigatorio, arquivo, `falta a chave obrigatória "${chave}" no front matter`);
+  const output = {};
+  for (const [key, rule] of Object.entries(schema)) {
+    const value = meta[key];
+    if (value === undefined) {
+      refuseIf(rule.required, file, `missing required key "${key}" in the front matter`);
       continue;
     }
-    recusarSe(
-      regra.tipo !== 'lista' && Array.isArray(valor),
-      arquivo,
-      `"${chave}" precisa ser um valor simples, não uma lista`
-    );
-    saida[chave] = LEITORES[regra.tipo](valor, regra, chave, arquivo);
+    refuseIf(rule.type !== 'list' && Array.isArray(value), file, `"${key}" must be a single value, not a list`);
+    output[key] = READERS[rule.type](value, rule, key, file);
   }
-  return saida;
+  return output;
 }

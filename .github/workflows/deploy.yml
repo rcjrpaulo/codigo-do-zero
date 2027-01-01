@@ -1,11 +1,11 @@
-name: Publicar no GitHub Pages
+name: Publish to GitHub Pages
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-# Nenhuma permissão por padrão; cada job declara só o que usa.
+# No permissions by default; each job declares only what it uses.
 permissions: {}
 
 concurrency:
@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  construir:
-    name: Validar, testar e construir
+  build:
+    name: Validate, test and build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -27,32 +27,32 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: Instalar dependências (exatamente as do package-lock.json)
+      - name: Install dependencies (exactly the ones in package-lock.json)
         run: npm ci --ignore-scripts
-      - name: Auditoria de dependências (falha com vulnerabilidade alta ou crítica)
+      - name: Audit dependencies (fails on high or critical vulnerabilities)
         run: npm audit --audit-level=high
       - name: Lint
         run: npm run lint
-      - name: Formatação
+      - name: Formatting
         run: npm run format:check
-      - name: Validar o conteúdo (roda todas as soluções e exemplos no Pyodide)
-        run: npm run validar
-      - name: Testes, com cobertura mínima de 99%
+      - name: Validate the content (runs every solution and example in Pyodide)
+        run: npm run validate
+      - name: Tests, with a minimum coverage of 99%
         run: npm run coverage
-      - name: Construir o site
+      - name: Build the site
         run: npm run build
-      - name: Conferir links, CSP e metadados
+      - name: Check links, CSP and metadata
         run: npm run check
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist
-          # Necessário para publicar .well-known/security.txt e .nojekyll
+          # Needed to publish .well-known/security.txt and .nojekyll
           include-hidden-files: true
 
-  publicar:
-    name: Publicar
-    needs: construir
+  deploy:
+    name: Deploy
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
